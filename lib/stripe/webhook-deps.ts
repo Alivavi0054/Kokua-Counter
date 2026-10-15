@@ -15,7 +15,7 @@ export function databaseWebhookDeps(): WebhookDeps {
     async getContribution(id) {
       const { data, error } = await createAdminClient()
         .from("contributions")
-        .select("amount_cents, operational_fee_cents, fee_rate_bps, total_charged_cents, currency")
+        .select("amount_cents, operational_fee_cents, fee_rate_bps, tip_cents, total_charged_cents, currency")
         .eq("id", id)
         .maybeSingle();
       if (error) throw error;
@@ -57,6 +57,7 @@ export function databaseWebhookDeps(): WebhookDeps {
         donationCents: params.donationCents,
         feeCents: params.feeCents,
         feeRateBps: params.feeRateBps,
+        tipCents: params.tipCents,
         totalCents: params.totalCents,
         paidAt: new Date(),
         operatingOrganization: contact.organization,

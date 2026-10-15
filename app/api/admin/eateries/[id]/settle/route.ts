@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiRole } from "@/lib/auth/guards";
-import { createSettlement, markSettlementResult } from "@/lib/ledger";
+import { createSettlement, createStaffTipSettlement, markSettlementResult } from "@/lib/ledger";
 import { rateLimit } from "@/lib/rate-limit";
-import { settleEatery } from "@/lib/settlement";
+import { settleEateryWithTips, type SettleEateryResult } from "@/lib/settlement";
 import { getStripe } from "@/lib/stripe/client";
 import { recordAdminAction } from "@/lib/audit";
 
@@ -40,44 +40,56 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Payouts are unavailable right now." }, { status: 503 });
   }
 
-  const result = await settleEatery(id, {
+  const { meals, tips } = await settleEateryWithTips(id, {
     createSettlement,
+    createStaffTipSettlement,
     markSettlementResult,
     stripe,
     log: (message, detail) => console.error(`settle: ${message}`, detail),
   });
 
-  if (result.status !== "not_settleable") {
+  for (const [kind, result] of [["meals", meals], ["staff_tips", tips]] as const) {
+    if (result.status === "not_settleable") continue;
+    const prefix = kind === "meals" ? "settlement" : "staff_tip_settlement";
     await recordAdminAction({
       actorId: auth.user.id,
-      action: result.status === "paid" ? "settlement.paid" : result.status === "transfer_failed" ? "settlement.failed" : "settlement.needs_reconciliation",
+      action: result.status === "paid" ? `${prefix}.paid` : result.status === "transfer_failed" ? `${prefix}.failed` : `${prefix}.needs_reconciliation`,
       targetType: "eatery",
       targetId: id,
       details: { settlement_id: result.settlementId, ...(result.status === "paid" ? { amount_cents: result.amountCents } : {}) },
     });
   }
 
-  if (result.status === "not_settleable") {
-    return NextResponse.json({ error: errorMessages[result.errorCode] }, { status: 409 });
+  const paidCents = (result: SettleEateryResult) => (result.status === "paid" ? result.amountCents : 0);
+  const summary = {
+    meal_settlement_id: "settlementId" in meals ? meals.settlementId : null,
+    amount_cents: paidCents(meals),
+    staff_tip_settlement_id: "settlementId" in tips ? tips.settlementId : null,
+    staff_tip_cents: paidCents(tips),
+  };
+
+  if (meals.status === "not_settleable" && tips.status === "not_settleable") {
+    return NextResponse.json({ error: errorMessages[meals.errorCode] }, { status: 409 });
   }
-  if (result.status === "transfer_failed") {
-    return NextResponse.json({ error: "Could not complete the payout transfer." }, { status: 502 });
-  }
-  if (result.status === "needs_reconciliation") {
+  const unconfirmed = [meals, tips].filter((result) => result.status === "needs_reconciliation");
+  if (unconfirmed.length > 0) {
     return NextResponse.json(
       {
         error:
-          "The payout may have been sent, but it could not be confirmed in the ledger. Do not retry. Check Stripe and reconcile this settlement manually.",
-        settlement_id: result.settlementId,
-        transfer_id: result.transferId,
+          "A payout may have been sent, but it could not be confirmed in the ledger. Do not retry. Check Stripe and reconcile this settlement manually.",
+        ...summary,
+        settlement_ids: unconfirmed.map((result) => ("settlementId" in result ? result.settlementId : null)),
+        transfer_ids: unconfirmed.map((result) => (result.status === "needs_reconciliation" ? result.transferId : null)),
       },
       { status: 500 },
     );
   }
+  if (meals.status === "transfer_failed" || tips.status === "transfer_failed") {
+    const which = meals.status === "transfer_failed" && tips.status === "transfer_failed"
+      ? "the meal and staff tip transfers"
+      : meals.status === "transfer_failed" ? "the meal transfer" : "the staff tip transfer";
+    return NextResponse.json({ error: `Could not complete ${which}.`, ...summary }, { status: 502 });
+  }
 
-  return NextResponse.json({
-    message: "Settlement completed.",
-    settlement_id: result.settlementId,
-    amount_cents: result.amountCents,
-  });
+  return NextResponse.json({ message: "Settlement completed.", ...summary });
 }

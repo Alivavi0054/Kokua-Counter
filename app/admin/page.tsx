@@ -9,12 +9,12 @@ import { RefundContributionButton } from "@/components/admin-refund-button";
 import { requireRole } from "@/lib/auth/guards";
 import { formatUsdFromCents } from "@/lib/utils";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { expireStaleQrs, getPoolBalanceCents } from "@/lib/ledger";
+import { expireStaleQrs, getPoolBalanceCents, getTipPoolBalanceCents } from "@/lib/ledger";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Admin overview",
-  description: "Current pool and meal activity for Kōkua Counter administrators.",
+  description: "Current meal pool, staff tip pool and meal activity for Kōkua Counter administrators.",
 };
 
 export default async function AdminPage() {
@@ -22,7 +22,7 @@ export default async function AdminPage() {
   await expireStaleQrs();
 
   const admin = createAdminClient();
-  const [contributionsResult, activeQrsResult, redemptionsResult, eateriesResult, recentResult, recentContributionsResult, balanceCents] =
+  const [contributionsResult, activeQrsResult, redemptionsResult, eateriesResult, recentResult, recentContributionsResult, balanceCents, tipBalanceCents] =
     await Promise.all([
       admin
         .from("contributions")
@@ -48,11 +48,12 @@ export default async function AdminPage() {
         .limit(8),
       admin
         .from("contributions")
-        .select("id, amount_cents, refunded_amount_cents, operational_fee_cents, fee_refunded_cents, total_charged_cents, status, created_at")
+        .select("id, amount_cents, refunded_amount_cents, operational_fee_cents, fee_refunded_cents, tip_cents, tip_refunded_cents, total_charged_cents, status, created_at")
         .in("status", ["completed", "refunded"])
         .order("created_at", { ascending: false })
         .limit(8),
       getPoolBalanceCents(),
+      getTipPoolBalanceCents(),
     ]);
 
   if (
@@ -90,7 +91,8 @@ export default async function AdminPage() {
     { label: "Operational fees retained", value: formatUsdFromCents(feesRetainedCents), detail: "Before expenses. See Finance for the full picture" },
     { label: "Active holds", value: formatUsdFromCents(activeQrCount * 800), detail: `${activeQrCount} active meal passes` },
     { label: "Redeemed value", value: formatUsdFromCents(completedMealCount * 800), detail: `${completedMealCount} completed meals` },
-    { label: "Pool balance", value: formatUsdFromCents(balanceCents), detail: "Append-only ledger sum" },
+    { label: "Meal pool balance", value: formatUsdFromCents(balanceCents), detail: "Append-only ledger sum, funds meals only" },
+    { label: "Staff tip pool balance", value: formatUsdFromCents(tipBalanceCents), detail: "Optional donor tips, paid to eatery staff only" },
     { label: "Funding deficit", value: formatUsdFromCents(Math.max(0, -balanceCents)), detail: "Amount below zero" },
     { label: "Active QRs", value: String(activeQrCount), detail: "Unexpired meal passes" },
     { label: "Completed meals", value: String(completedMealCount), detail: "All participating eateries" },
@@ -105,7 +107,7 @@ export default async function AdminPage() {
       <PageHeader
         eyebrow="Program overview"
         title="Kōkua Counter"
-        description="Current pool, meal activity and contributions."
+        description="Current meal pool, staff tip pool, meal activity and contributions."
       />
       {!hasData ? <EmptyState title="No program activity yet">Contributions and redeemed meals will show up here.</EmptyState> : null}
       <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -148,12 +150,13 @@ export default async function AdminPage() {
         {!recentContributions.length ? (
           <EmptyState title="No contributions yet" />
         ) : (
-          <TableShell minWidth="44rem">
+          <TableShell minWidth="50rem">
             <thead className="bg-muted/70 text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">Date</th>
                 <th className="px-4 py-3 font-medium">Donation</th>
                 <th className="px-4 py-3 font-medium">Fee</th>
+                <th className="px-4 py-3 font-medium">Staff tip</th>
                 <th className="px-4 py-3 font-medium">Total charged</th>
                 <th className="px-4 py-3 font-medium">Refunded</th>
                 <th className="px-4 py-3 text-right font-medium">Action</th>
@@ -161,14 +164,15 @@ export default async function AdminPage() {
             </thead>
             <tbody className="divide-y">
               {recentContributions.map((item) => {
-                const remaining = item.total_charged_cents - item.refunded_amount_cents - item.fee_refunded_cents;
+                const remaining = item.total_charged_cents - item.refunded_amount_cents - item.fee_refunded_cents - item.tip_refunded_cents;
                 return (
                   <tr key={item.id}>
                     <td className="px-4 py-3">{new Date(item.created_at).toLocaleString("en-US", { timeZone: "Pacific/Honolulu" })}</td>
                     <td className="px-4 py-3 font-medium">{formatUsdFromCents(item.amount_cents)}</td>
                     <td className="px-4 py-3">{formatUsdFromCents(item.operational_fee_cents)}</td>
+                    <td className="px-4 py-3">{formatUsdFromCents(item.tip_cents)}</td>
                     <td className="px-4 py-3">{formatUsdFromCents(item.total_charged_cents)}</td>
-                    <td className="px-4 py-3">{formatUsdFromCents(item.refunded_amount_cents + item.fee_refunded_cents)}</td>
+                    <td className="px-4 py-3">{formatUsdFromCents(item.refunded_amount_cents + item.fee_refunded_cents + item.tip_refunded_cents)}</td>
                     <td className="px-4 py-3 text-right">
                       {remaining > 0 ? (
                         <RefundContributionButton
@@ -177,6 +181,8 @@ export default async function AdminPage() {
                           feeCents={item.operational_fee_cents}
                           refundedDonationCents={item.refunded_amount_cents}
                           refundedFeeCents={item.fee_refunded_cents}
+                          tipCents={item.tip_cents}
+                          refundedTipCents={item.tip_refunded_cents}
                         />
                       ) : (
                         <Badge variant="outline">Fully refunded</Badge>

@@ -44,6 +44,7 @@ const created = (overrides: Record<string, unknown> = {}) => ({
   contributionId: "contrib-1",
   principalCents: 800,
   operationalFeeCents: 40,
+  tipCents: 0,
   totalChargedCents: 840,
   feeRateBps: 500,
   status: "pending",
@@ -66,7 +67,7 @@ describe("POST /api/donate/checkout", () => {
     expect(response.status).toBe(200);
     const payload = await response.json();
     expect(payload.url).toBe("https://checkout.stripe.com/c/cs_1");
-    expect(payload.breakdown).toEqual({ donation_cents: 800, operational_fee_cents: 40, operational_fee_rate_bps: 500, total_cents: 840 });
+    expect(payload.breakdown).toEqual({ donation_cents: 800, operational_fee_cents: 40, operational_fee_rate_bps: 500, tip_cents: 0, total_cents: 840 });
 
     const [params, options] = mocks.sessionsCreate.mock.calls[0];
     const lines = params.line_items.map((line: { price_data: { unit_amount: number; product_data: { name: string } } }) => [line.price_data.product_data.name, line.price_data.unit_amount]);
@@ -76,9 +77,39 @@ describe("POST /api/donate/checkout", () => {
     expect(options).toEqual({ idempotencyKey: "checkout-session:contrib-1" });
   });
 
+  it("a $2 tip is its own line item, carries no fee, and is passed to the database as the donor chose it", async () => {
+    mocks.createContribution.mockResolvedValue(created({ tipCents: 200, totalChargedCents: 1040 }));
+    const response = await POST(checkoutRequest({ amount_cents: 800, tip_cents: 200, expected_total_cents: 1040 }));
+    expect(response.status).toBe(200);
+    expect((await response.json()).breakdown).toEqual({ donation_cents: 800, operational_fee_cents: 40, operational_fee_rate_bps: 500, tip_cents: 200, total_cents: 1040 });
+    expect(mocks.createContribution).toHaveBeenCalledWith(expect.objectContaining({ principalCents: 800, tipCents: 200 }));
+
+    const [params] = mocks.sessionsCreate.mock.calls[0];
+    const lines = params.line_items.map((line: { price_data: { unit_amount: number; product_data: { name: string } } }) => [line.price_data.product_data.name, line.price_data.unit_amount]);
+    expect(lines).toEqual([["Kōkua Counter meal credits (1 meal)", 800], ["Tip for eatery staff", 200], ["Operational fee (5%)", 40]]);
+    expect(lines.reduce((sum: number, [, amount]: [string, number]) => sum + amount, 0)).toBe(1040);
+    expect(params.metadata).toMatchObject({ tip_cents: "200", operational_fee_cents: "40" });
+    // The fee line never calls itself a tip or gratuity.
+    const feeLine = params.line_items[2].price_data.product_data;
+    expect(`${feeLine.name} ${feeLine.description}`).not.toMatch(/gratuity|service charge/i);
+  });
+
+  it("no tip means no tip line item", async () => {
+    await POST(checkoutRequest({ amount_cents: 800 }));
+    const [params] = mocks.sessionsCreate.mock.calls[0];
+    expect(params.line_items.map((line: { price_data: { product_data: { name: string } } }) => line.price_data.product_data.name)).not.toContain("Tip for eatery staff");
+  });
+
+  it("enforces tip limits and whole dollars server-side", async () => {
+    for (const tip of [-100, 150, 10_100, 1.5]) {
+      expect((await POST(checkoutRequest({ amount_cents: 800, tip_cents: tip }))).status, String(tip)).toBe(400);
+    }
+    expect(mocks.createContribution).not.toHaveBeenCalled();
+  });
+
   it("the database is asked to price only the donation the client intended", async () => {
     await POST(checkoutRequest({ amount_cents: 800 }));
-    expect(mocks.createContribution).toHaveBeenCalledWith({ donorUserId: null, principalCents: 800, isAnonymous: true, requestKey: null });
+    expect(mocks.createContribution).toHaveBeenCalledWith({ donorUserId: null, principalCents: 800, tipCents: 0, isAnonymous: true, requestKey: null });
   });
 
   it("rejects client-supplied fee, rate or total fields instead of trusting them", async () => {

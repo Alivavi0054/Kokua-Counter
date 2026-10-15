@@ -112,6 +112,8 @@ const apiCases = [
   ["GET", "/api/admin/fee-settings", "admin"],
   ["GET", "/api/admin/finance/export?month=2026-10&view=summary", "admin"],
   ["POST", "/api/admin/fee-settings", "admin"],
+  ["GET", "/api/admin/staff-tip-settings", "admin"],
+  ["POST", "/api/admin/staff-tip-settings", "admin"],
   ["POST", "/api/admin/contributions/22222222-2222-4222-8222-222222222222/refund", "admin"],
   ["POST", "/api/admin/refunds/22222222-2222-4222-8222-222222222222/reconcile", "admin", { denyOnly: true }],
   // Deny-only: letting an admin through would call the real Stripe API.

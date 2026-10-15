@@ -35,7 +35,8 @@ describe("settleEatery", () => {
         amount: 2500,
         currency: "usd",
         destination: "acct_test_123",
-        metadata: { settlement_id: created.settlement_id },
+        description: "Kōkua Counter meal settlement",
+        metadata: { settlement_id: created.settlement_id, kind: "meal", staff_tip: "false" },
       },
       { idempotencyKey: created.settlement_id },
     );

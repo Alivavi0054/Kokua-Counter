@@ -47,6 +47,22 @@ async function loadEntries(from: string, to: string): Promise<ExportEntry[]> {
     }
     if ((data?.length ?? 0) < BATCH) break;
   }
+
+  for (let offset = 0; offset < MAX_ROWS; offset += BATCH) {
+    const { data, error } = await admin
+      .from("tip_ledger")
+      .select("created_at, entry_type, amount_cents, contribution_id, refund_id, reference_key")
+      .gte("created_at", from)
+      .lt("created_at", to)
+      .order("created_at")
+      .order("id")
+      .range(offset, offset + BATCH - 1);
+    if (error) throw error;
+    for (const row of data ?? []) {
+      entries.push({ ...row, ledger: "tips", amount_cents: Number(row.amount_cents) });
+    }
+    if ((data?.length ?? 0) < BATCH) break;
+  }
   return entries;
 }
 

@@ -101,7 +101,7 @@ describe("fee calculation and snapshot", () => {
         "SELECT * FROM public.allocate_refund_components($1, $2, $3, $4, $5)", [p, f, pu, fu, amount],
       );
       const ts = allocateRefund({ principalCents: p, feeCents: f, principalAlreadyAllocatedCents: pu, feeAlreadyAllocatedCents: fu, amountCents: amount });
-      expect({ principalCents: Number(sql.principal_cents), feeCents: Number(sql.fee_cents) }).toEqual(ts);
+      expect({ principalCents: Number(sql.principal_cents), feeCents: Number(sql.fee_cents), tipCents: 0 }).toEqual(ts);
     }
   });
 
@@ -511,17 +511,21 @@ describe("ledger invariants, privileges and reconciliation", () => {
       ["public.reserve_refund(uuid,bigint,text,uuid,text)", "execute"],
       ["public.record_refund(uuid,text,bigint,uuid,text)", "execute"],
       ["public.record_credit(uuid,text,text,bigint)", "execute"],
-      ["public.create_contribution(uuid,integer,boolean,text)", "execute"],
+      ["public.create_contribution(uuid,integer,boolean,text,integer)", "execute"],
       ["public.set_operational_fee_rate(integer,timestamptz,uuid,text)", "execute"],
       ["public.finance_summary()", "execute"],
       ["public.record_dispute_closed(text,text,integer)", "execute"],
+      ["public.set_staff_tip_setting(integer,integer,timestamptz,uuid,text)", "execute"],
+      ["public.get_tip_pool_balance()", "execute"],
+      ["public.create_staff_tip_settlement(uuid,timestamptz)", "execute"],
+      ["public.staff_tip_runway(integer,integer,timestamptz)", "execute"],
     ];
     for (const role of ["anon", "authenticated"]) {
       for (const [fn, privilege] of checks) {
         const r = await one<{ ok: boolean }>("SELECT has_function_privilege($1, $2, $3) AS ok", [role, fn, privilege]);
         expect(r.ok, `${role} must not ${privilege} ${fn}`).toBe(false);
       }
-      for (const table of ["operations_ledger", "refunds", "disputes", "fee_settings"]) {
+      for (const table of ["operations_ledger", "refunds", "disputes", "fee_settings", "tip_ledger", "staff_tip_settings"]) {
         const r = await one<{ ok: boolean }>("SELECT has_table_privilege($1, $2, 'SELECT') AS ok", [role, `public.${table}`]);
         expect(r.ok, `${role} must not read ${table}`).toBe(false);
       }

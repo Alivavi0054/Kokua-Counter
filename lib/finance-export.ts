@@ -1,7 +1,8 @@
 import { toCsv } from "@/lib/csv";
 
 /**
- * Month statements for the accountant. Everything is derived from the two append-only ledgers, in
+ * Month statements for the accountant. Everything is derived from the append-only ledgers (meal pool,
+ * operations and staff tips), in
  * Hawaiʻi time (UTC-10 all year, Hawaiʻi has no daylight saving).
  */
 
@@ -28,7 +29,7 @@ export function monthRangeHonolulu(month: string): { from: string; to: string } 
 
 export type ExportEntry = {
   created_at: string;
-  ledger: "pool" | "operations";
+  ledger: "pool" | "operations" | "tips";
   entry_type: string;
   amount_cents: number;
   contribution_id: string | null;
@@ -89,6 +90,9 @@ export type StatementSummary = {
   processorFeesCents: number;
   disputeFeesCents: number;
   mealsRedeemedCents: number;
+  tipsReceivedCents: number;
+  tipsRefundedCents: number;
+  staffTipsDrawnCents: number;
 };
 
 export function summarize(entries: ExportEntry[]): StatementSummary {
@@ -102,6 +106,9 @@ export function summarize(entries: ExportEntry[]): StatementSummary {
     processorFeesCents: -total("operations", ["processor_fee", "processor_fee_reversal"]),
     disputeFeesCents: -total("operations", ["dispute_fee", "dispute_fee_reversal"]),
     mealsRedeemedCents: -total("pool", ["redemption"]),
+    tipsReceivedCents: total("tips", ["tip_credit"]),
+    tipsRefundedCents: 0 - total("tips", ["tip_refund"]) - total("tips", ["tip_refund_reversal"]),
+    staffTipsDrawnCents: 0 - total("tips", ["tip_draw"]),
   };
 }
 
@@ -113,6 +120,10 @@ export function summaryCsv(month: string, entries: ExportEntry[]): string {
     { section: "Donations (meal pool)", line: "Donations refunded (incl. chargebacks)", cents: s.donationsRefundedCents },
     { section: "Donations (meal pool)", line: "Net donations", cents: s.donationsReceivedCents - s.donationsRefundedCents },
     { section: "Donations (meal pool)", line: "Meals redeemed (value)", cents: s.mealsRedeemedCents },
+    { section: "Staff tips (tip pool)", line: "Tips received", cents: s.tipsReceivedCents },
+    { section: "Staff tips (tip pool)", line: "Tips refunded (incl. chargebacks)", cents: s.tipsRefundedCents },
+    { section: "Staff tips (tip pool)", line: "Net tips", cents: s.tipsReceivedCents - s.tipsRefundedCents },
+    { section: "Staff tips (tip pool)", line: "Staff tips drawn for redeemed meals", cents: s.staffTipsDrawnCents },
     { section: "Operational revenue", line: "Operational fees charged", cents: s.feesChargedCents },
     { section: "Operational revenue", line: "Operational fees refunded", cents: s.feesRefundedCents },
     { section: "Operational revenue", line: "Net fees retained (before expenses)", cents: netFees },

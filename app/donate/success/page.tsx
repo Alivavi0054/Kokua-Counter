@@ -16,7 +16,7 @@ async function loadReceipt(sessionId: string | undefined) {
   if (!sessionId || !/^cs_[A-Za-z0-9_]{10,200}$/.test(sessionId)) return null;
   const { data } = await createAdminClient()
     .from("contributions")
-    .select("amount_cents, operational_fee_cents, fee_rate_bps, total_charged_cents, status, refunded_amount_cents, fee_refunded_cents")
+    .select("amount_cents, operational_fee_cents, fee_rate_bps, tip_cents, total_charged_cents, status, refunded_amount_cents, fee_refunded_cents, tip_refunded_cents")
     .eq("stripe_checkout_session_id", sessionId)
     .maybeSingle();
   return data;
@@ -40,6 +40,7 @@ export default async function DonateSuccessPage({
             donationCents={receipt.amount_cents}
             feeCents={receipt.operational_fee_cents}
             feeRateBps={receipt.fee_rate_bps}
+            tipCents={receipt.tip_cents}
             totalCents={receipt.total_charged_cents}
           />
           {confirmed ? (
@@ -50,7 +51,7 @@ export default async function DonateSuccessPage({
               Refresh this page to check.
             </Alert>
           )}
-          {receipt.refunded_amount_cents + receipt.fee_refunded_cents > 0 ? (
+          {receipt.refunded_amount_cents + receipt.fee_refunded_cents + receipt.tip_refunded_cents > 0 ? (
             <Alert variant="warning">Part or all of this payment has been refunded.</Alert>
           ) : null}
         </>

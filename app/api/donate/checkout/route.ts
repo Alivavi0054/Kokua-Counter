@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { MAX_DONATION_CENTS, MEAL_VALUE_CENTS } from "@/lib/constants";
+import { MAX_DONATION_CENTS, MAX_TIP_CENTS, MEAL_VALUE_CENTS } from "@/lib/constants";
 import { describeError } from "@/lib/errors";
 import { getAppUrl } from "@/lib/env";
 import { formatFeeRate } from "@/lib/fees";
@@ -15,12 +15,15 @@ import { mealsFromCents } from "@/lib/utils";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Clients send only the intended donation. Any fee, rate or total field is rejected (.strict()):
-// the server alone decides what is charged. expected_total_cents is a consistency check only: if
+// Clients send only the intended donation and the donor's optional tip. Any fee, rate or total field
+// is rejected (.strict()): the server alone decides what is charged. expected_total_cents is a consistency check only: if
 // the server's total differs (e.g. the fee changed while the page was open), nothing is charged.
 const bodySchema = z.object({
   amount_cents: z.number().int().min(MEAL_VALUE_CENTS).max(MAX_DONATION_CENTS)
     .refine((amount) => amount % 100 === 0),
+  // Optional and donor-chosen; absent means no tip. Whole dollars, like the donation.
+  tip_cents: z.number().int().min(0).max(MAX_TIP_CENTS)
+    .refine((tip) => tip % 100 === 0).optional().default(0),
   donor_email: z.string().email().max(254).optional(),
   is_anonymous: z.boolean().optional().default(true),
   expected_total_cents: z.number().int().positive().optional(),
@@ -71,6 +74,7 @@ export async function POST(request: Request) {
     created = await createContribution({
       donorUserId: user?.id ?? null,
       principalCents: parsedBody.data.amount_cents,
+      tipCents: parsedBody.data.tip_cents,
       isAnonymous: parsedBody.data.is_anonymous,
       requestKey,
     });
@@ -89,6 +93,7 @@ export async function POST(request: Request) {
     donation_cents: created.principalCents,
     operational_fee_cents: created.operationalFeeCents,
     operational_fee_rate_bps: created.feeRateBps,
+    tip_cents: created.tipCents,
     total_cents: created.totalChargedCents,
   };
 
@@ -141,6 +146,7 @@ export async function POST(request: Request) {
           donation_cents: String(created.principalCents),
           operational_fee_cents: String(created.operationalFeeCents),
           fee_rate_bps: String(created.feeRateBps),
+          tip_cents: String(created.tipCents),
         },
         payment_intent_data: {
           metadata: { contribution_id: created.contributionId },
@@ -157,6 +163,21 @@ export async function POST(request: Request) {
               },
             },
           },
+          ...(created.tipCents > 0
+            ? [
+                {
+                  quantity: 1,
+                  price_data: {
+                    currency: "usd",
+                    unit_amount: created.tipCents,
+                    product_data: {
+                      name: "Tip for eatery staff",
+                      description: "Optional tip you chose. 100% goes to service staff at participating eateries; no operational fee is taken from it.",
+                    },
+                  },
+                },
+              ]
+            : []),
           ...(created.operationalFeeCents > 0
             ? [
                 {
@@ -166,7 +187,7 @@ export async function POST(request: Request) {
                     unit_amount: created.operationalFeeCents,
                     product_data: {
                       name: `Operational fee (${formatFeeRate(created.feeRateBps)})`,
-                      description: "Added on top of your donation to cover platform operating costs. It is not part of the donation.",
+                      description: "Charged on the donation only, to cover platform operating costs. It is not part of the donation and is not a tip.",
                     },
                   },
                 },

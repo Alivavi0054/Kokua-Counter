@@ -11,6 +11,8 @@ export type CreateSettlementOutcome =
 
 export type SettlementDeps = {
   createSettlement: (eateryId: string) => Promise<CreateSettlementOutcome>;
+  /** Staff tips drawn for the eatery's meals. Optional so meal-only callers keep working. */
+  createStaffTipSettlement?: (eateryId: string) => Promise<CreateSettlementOutcome>;
   markSettlementResult: (params: {
     settlementId: string;
     status: "paid" | "failed";
@@ -23,6 +25,7 @@ export type SettlementDeps = {
           amount: number;
           currency: string;
           destination: string;
+          description?: string;
           metadata: Record<string, string>;
         },
         options: { idempotencyKey: string },
@@ -71,9 +74,31 @@ function errorSummary(error: unknown): string {
   return "error";
 }
 
-export async function settleEatery(eateryId: string, deps: SettlementDeps): Promise<SettleEateryResult> {
+type TransferSpec = { description: string; metadata: Record<string, string> };
+
+/** Meal settlement transfer: the redeemed meal value, drawn from the meal pool. */
+const MEAL_TRANSFER: TransferSpec = {
+  description: "Kōkua Counter meal settlement",
+  metadata: { kind: "meal", staff_tip: "false" },
+};
+
+/**
+ * Staff tip transfer: tips donors chose to give, drawn from the tip pool. Always a separate transfer
+ * from the meals, flagged as a staff tip, because it belongs to the eatery's service staff.
+ */
+const STAFF_TIP_TRANSFER: TransferSpec = {
+  description: "Kōkua Counter staff tips (for service staff, not retained by the business)",
+  metadata: { kind: "staff_tip", staff_tip: "true" },
+};
+
+async function payOut(
+  create: (eateryId: string) => Promise<CreateSettlementOutcome>,
+  eateryId: string,
+  spec: TransferSpec,
+  deps: SettlementDeps,
+): Promise<SettleEateryResult> {
   const log = deps.log ?? (() => {});
-  const created = await deps.createSettlement(eateryId);
+  const created = await create(eateryId);
   if (!created.ok) {
     return { status: "not_settleable", errorCode: created.error_code };
   }
@@ -86,7 +111,8 @@ export async function settleEatery(eateryId: string, deps: SettlementDeps): Prom
         amount: created.amount_cents,
         currency: "usd",
         destination: created.stripe_connect_account_id,
-        metadata: { settlement_id: settlementId },
+        description: spec.description,
+        metadata: { settlement_id: settlementId, ...spec.metadata },
       },
       { idempotencyKey: settlementId },
     );
@@ -95,6 +121,7 @@ export async function settleEatery(eateryId: string, deps: SettlementDeps): Prom
     if (isAmbiguousTransferError(error)) {
       log("settlement transfer outcome unknown; left in processing for reconciliation", {
         settlementId,
+        kind: spec.metadata.kind,
         error: errorSummary(error),
       });
       return { status: "needs_reconciliation", settlementId, transferId: null };
@@ -123,4 +150,28 @@ export async function settleEatery(eateryId: string, deps: SettlementDeps): Prom
   }
 
   return { status: "paid", settlementId, amountCents: created.amount_cents };
+}
+
+/** Pays an eatery for its unsettled redeemed meals (meal pool money only). */
+export async function settleEatery(eateryId: string, deps: SettlementDeps): Promise<SettleEateryResult> {
+  return payOut(deps.createSettlement, eateryId, MEAL_TRANSFER, deps);
+}
+
+/** Pays an eatery the staff tips drawn for its redeemed meals, as its own flagged transfer. */
+export async function settleStaffTips(eateryId: string, deps: SettlementDeps): Promise<SettleEateryResult> {
+  if (!deps.createStaffTipSettlement) return { status: "not_settleable", errorCode: "nothing_to_settle" };
+  return payOut(deps.createStaffTipSettlement, eateryId, STAFF_TIP_TRANSFER, deps);
+}
+
+/**
+ * Meals first, then staff tips. The two are independent: a tip problem never stops or undoes a meal
+ * payout, and tips still settle when there are no new meals (e.g. after an earlier tip transfer failed).
+ */
+export async function settleEateryWithTips(
+  eateryId: string,
+  deps: SettlementDeps,
+): Promise<{ meals: SettleEateryResult; tips: SettleEateryResult }> {
+  const meals = await settleEatery(eateryId, deps);
+  const tips = await settleStaffTips(eateryId, deps);
+  return { meals, tips };
 }

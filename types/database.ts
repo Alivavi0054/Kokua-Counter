@@ -27,6 +27,9 @@ export type PoolEntryType =
   | "redemption"
   | "refund"
   | "refund_reversal";
+export type TipEntryType = "tip_credit" | "tip_refund" | "tip_refund_reversal" | "tip_draw";
+export type StaffTipStatus = "full" | "partial" | "none" | "off";
+export type SettlementKind = "meals" | "staff_tips";
 
 export type Database = {
   public: {
@@ -140,6 +143,8 @@ export type Database = {
           operational_fee_cents: number;
           total_charged_cents: number;
           fee_refunded_cents: number;
+          tip_cents: number;
+          tip_refunded_cents: number;
           client_request_key: string | null;
           failure_reason: string | null;
           created_at: string;
@@ -158,6 +163,8 @@ export type Database = {
           fee_rate_bps?: number;
           operational_fee_cents?: number;
           fee_refunded_cents?: number;
+          tip_cents?: number;
+          tip_refunded_cents?: number;
           client_request_key?: string | null;
           failure_reason?: string | null;
           created_at?: string;
@@ -251,6 +258,11 @@ export type Database = {
           redeemed_at: string;
           reversed_at: string | null;
           metadata: Json | null;
+          settlement_id: string | null;
+          staff_tip_cents: number;
+          staff_tip_target_cents: number;
+          staff_tip_status: StaffTipStatus;
+          tip_settlement_id: string | null;
         };
         Insert: {
           id?: string;
@@ -285,6 +297,7 @@ export type Database = {
           stripe_transfer_id: string | null;
           stripe_payout_id: string | null;
           status: SettlementStatus;
+          kind: SettlementKind;
           created_at: string;
           updated_at: string;
         };
@@ -341,6 +354,7 @@ export type Database = {
           amount_cents: number;
           principal_cents: number;
           fee_cents: number;
+          tip_cents: number;
           currency: string;
           reason: string | null;
           requested_by: string | null;
@@ -349,6 +363,7 @@ export type Database = {
           failure_code: string | null;
           failure_detail: string | null;
           recovery_obligation_cents: number;
+          tip_recovery_obligation_cents: number;
           requested_at: string;
           completed_at: string | null;
           reversed_at: string | null;
@@ -367,8 +382,10 @@ export type Database = {
           amount_cents: number;
           principal_cents: number;
           fee_cents: number;
+          tip_cents: number;
           dispute_fee_cents: number;
           recovery_obligation_cents: number;
+          tip_recovery_obligation_cents: number;
           reason: string | null;
           stripe_status: string | null;
           opened_at: string;
@@ -387,6 +404,37 @@ export type Database = {
           contribution_id: string;
           refund_id: string | null;
           dispute_id: string | null;
+          reference_key: string | null;
+          metadata: Json | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      staff_tip_settings: {
+        Row: {
+          id: string;
+          rate_bps: number;
+          min_cents: number;
+          effective_at: string;
+          note: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      tip_ledger: {
+        Row: {
+          id: string;
+          entry_type: TipEntryType;
+          amount_cents: number;
+          contribution_id: string | null;
+          refund_id: string | null;
+          dispute_id: string | null;
+          redemption_id: string | null;
           reference_key: string | null;
           metadata: Json | null;
           created_at: string;
@@ -546,6 +594,7 @@ export type Database = {
           p_principal_cents: number;
           p_is_anonymous: boolean;
           p_client_request_key?: string | null;
+          p_tip_cents?: number;
         };
         Returns: Json;
       };
@@ -666,6 +715,20 @@ export type Database = {
       record_qr_scan_failure: {
         Args: { p_eatery_user_id: string; p_now?: string };
         Returns: boolean;
+      };
+      get_tip_pool_balance: { Args: Record<PropertyKey, never>; Returns: number };
+      current_staff_tip_setting: { Args: { p_at?: string }; Returns: Array<{ rate_bps: number; min_cents: number }> };
+      set_staff_tip_setting: {
+        Args: { p_rate_bps: number; p_min_cents: number; p_effective_at: string | null; p_created_by: string; p_note?: string | null };
+        Returns: Json;
+      };
+      create_staff_tip_settlement: {
+        Args: { p_eatery_id: string; p_now?: string };
+        Returns: Json;
+      };
+      staff_tip_runway: {
+        Args: { p_meal_value_cents: number; p_window_days?: number; p_now?: string };
+        Returns: Json;
       };
     };
   };

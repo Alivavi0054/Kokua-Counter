@@ -12,6 +12,7 @@ export type WebhookDeps = {
     amount_cents: number;
     operational_fee_cents: number;
     fee_rate_bps: number;
+    tip_cents: number;
     total_charged_cents: number;
     currency: string;
   } | null>;
@@ -48,6 +49,7 @@ export type WebhookDeps = {
     donationCents: number;
     feeCents: number;
     feeRateBps: number;
+    tipCents: number;
     totalCents: number;
   }) => Promise<void>;
   log?: (message: string, detail?: Record<string, unknown>) => void;
@@ -73,7 +75,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session, deps: W
 
   const contribution = await deps.getContribution(contributionId);
   if (!contribution) throw new Error("checkout_contribution_not_found");
-  // The amount Stripe collected must equal the snapshot taken at checkout: principal + operational fee.
+  // The amount Stripe collected must equal the snapshot taken at checkout: principal + operational fee + tip.
   if (session.amount_total !== contribution.total_charged_cents || session.currency?.toLowerCase() !== contribution.currency) {
     throw new Error("checkout_amount_mismatch");
   }
@@ -104,6 +106,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session, deps: W
       donationCents: contribution.amount_cents,
       feeCents: contribution.operational_fee_cents,
       feeRateBps: contribution.fee_rate_bps,
+      tipCents: contribution.tip_cents,
       totalCents: contribution.total_charged_cents,
     });
   } catch (error) {

@@ -13,6 +13,8 @@ type Props = {
   feeCents: number;
   refundedDonationCents: number;
   refundedFeeCents: number;
+  tipCents?: number;
+  refundedTipCents?: number;
 };
 
 /** Parses "4.20" into 420 cents with string arithmetic (no floating point). */
@@ -22,7 +24,15 @@ function dollarsToCents(input: string): number | null {
   return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0") || "0");
 }
 
-export function RefundContributionButton({ contributionId, donationCents, feeCents, refundedDonationCents, refundedFeeCents }: Props) {
+export function RefundContributionButton({
+  contributionId,
+  donationCents,
+  feeCents,
+  refundedDonationCents,
+  refundedFeeCents,
+  tipCents = 0,
+  refundedTipCents = 0,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -31,15 +41,17 @@ export function RefundContributionButton({ contributionId, donationCents, feeCen
   // One key per open dialog: a double click re-sends the same key and cannot create a second refund.
   const requestKey = useRef<string>("");
 
-  const remainingCents = donationCents - refundedDonationCents + (feeCents - refundedFeeCents);
+  const remainingCents = donationCents - refundedDonationCents + (feeCents - refundedFeeCents) + (tipCents - refundedTipCents);
   const requested = amount.trim() === "" ? remainingCents : dollarsToCents(amount);
   const valid = requested !== null && requested > 0 && requested <= remainingCents;
   const split = valid
     ? allocateRefund({
         principalCents: donationCents,
         feeCents,
+        tipCents,
         principalAlreadyAllocatedCents: refundedDonationCents,
         feeAlreadyAllocatedCents: refundedFeeCents,
+        tipAlreadyAllocatedCents: refundedTipCents,
         amountCents: requested,
       })
     : null;
@@ -100,7 +112,8 @@ export function RefundContributionButton({ contributionId, donationCents, feeCen
       />
       {split ? (
         <p className="text-xs text-muted-foreground">
-          Reverses {formatUsdFromCents(split.principalCents)} donation + {formatUsdFromCents(split.feeCents)} operational fee. Stripe&apos;s own processing fee is not
+          Reverses {formatUsdFromCents(split.principalCents)} donation + {formatUsdFromCents(split.feeCents)} operational fee
+          {split.tipCents > 0 ? ` + ${formatUsdFromCents(split.tipCents)} staff tip` : ""}. Stripe&apos;s own processing fee is not
           returned.
         </p>
       ) : (

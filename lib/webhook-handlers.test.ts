@@ -4,7 +4,7 @@ import { disputeFeeCents, handleStripeEvent, type WebhookDeps } from "@/lib/stri
 
 function makeDeps(overrides: Record<string, unknown> = {}) {
   const base = {
-    getContribution: vi.fn<WebhookDeps["getContribution"]>().mockResolvedValue({ amount_cents: 800, operational_fee_cents: 40, fee_rate_bps: 500, total_charged_cents: 840, currency: "usd" }),
+    getContribution: vi.fn<WebhookDeps["getContribution"]>().mockResolvedValue({ amount_cents: 800, operational_fee_cents: 40, fee_rate_bps: 500, tip_cents: 0, total_charged_cents: 840, currency: "usd" }),
     findContributionIdByPaymentIntent: vi.fn<WebhookDeps["findContributionIdByPaymentIntent"]>().mockResolvedValue("contrib-1"),
     markContributionFailed: vi.fn<WebhookDeps["markContributionFailed"]>().mockResolvedValue(undefined),
     recordCredit: vi.fn<WebhookDeps["recordCredit"]>().mockResolvedValue(undefined),
@@ -46,7 +46,7 @@ describe("checkout events", () => {
 
   it("emails a receipt with the stored amounts using the address from the Stripe session", async () => {
     await handleStripeEvent(event("checkout.session.completed", paidSession({ customer_details: { email: "donor@example.com" } })), deps);
-    expect(deps.sendReceipt).toHaveBeenCalledWith({ contributionId: "contrib-1", email: "donor@example.com", donationCents: 800, feeCents: 40, feeRateBps: 500, totalCents: 840 });
+    expect(deps.sendReceipt).toHaveBeenCalledWith({ contributionId: "contrib-1", email: "donor@example.com", donationCents: 800, feeCents: 40, feeRateBps: 500, tipCents: 0, totalCents: 840 });
   });
 
   it("falls back to the checkout email, and passes null when the donor gave none", async () => {

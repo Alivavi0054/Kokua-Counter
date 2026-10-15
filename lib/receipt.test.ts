@@ -15,10 +15,10 @@ describe("buildReceiptEmail", () => {
     const { subject, text } = buildReceiptEmail(base);
     expect(subject).toBe("Your Kōkua Counter donation receipt ($8.40)");
     expect(text).toContain("Your donation to the shared meal pool: $8.00 (1 meal)");
-    expect(text).toContain("Operational fee (5%): $0.40");
+    expect(text).toContain("Operational fee (5%, on the donation only): $0.40");
     expect(text).toContain("Total charged: $8.40");
     expect(text).toContain("The meal pool receives your full $8.00 donation.");
-    expect(text).toContain("It is not part of your donation.");
+    expect(text).toContain("It is not part of your donation and it is not a tip.");
     expect(text).toContain("ABCDEF12");
     expect(text).toContain("10:30 AM"); // 20:30 UTC is 10:30 in Honolulu
   });

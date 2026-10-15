@@ -22,6 +22,9 @@ export type RedeemResult =
       redemption_id: string;
       eatery_name: string;
       redeemed_at: string;
+      /** Staff tip drawn from the tip pool for this meal (0 when the pool is empty). */
+      staff_tip_cents: number;
+      staff_tip_target_cents: number;
     }
   | {
       ok: false;
@@ -172,6 +175,8 @@ export async function redeemQr(params: {
       redemption_id: String(payload.redemption_id),
       eatery_name: String(payload.eatery_name),
       redeemed_at: String(payload.redeemed_at),
+      staff_tip_cents: Number(payload.staff_tip_cents ?? 0),
+      staff_tip_target_cents: Number(payload.staff_tip_target_cents ?? 0),
     };
   }
   return {
@@ -201,12 +206,39 @@ export async function getPoolBalanceCents(): Promise<number> {
   return Number(data ?? 0);
 }
 
+export async function getTipPoolBalanceCents(): Promise<number> {
+  const { data, error } = await createAdminClient().rpc("get_tip_pool_balance");
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
 export type CreateSettlementResult =
   | { ok: true; settlement_id: string; amount_cents: number; stripe_connect_account_id: string }
   | { ok: false; error_code: "eatery_not_found" | "payouts_not_connected" | "nothing_to_settle" };
 
 export async function createSettlement(eateryId: string): Promise<CreateSettlementResult> {
   const { data, error } = await createAdminClient().rpc("create_settlement", {
+    p_eatery_id: eateryId,
+  });
+  if (error) throw error;
+  const payload = asObject(data);
+  if (payload.ok === true) {
+    return {
+      ok: true,
+      settlement_id: String(payload.settlement_id),
+      amount_cents: Number(payload.amount_cents),
+      stripe_connect_account_id: String(payload.stripe_connect_account_id),
+    };
+  }
+  return {
+    ok: false,
+    error_code: payload.error_code as "eatery_not_found" | "payouts_not_connected" | "nothing_to_settle",
+  };
+}
+
+/** Staff tips drawn for an eatery's redemptions, settled separately from its meals. */
+export async function createStaffTipSettlement(eateryId: string): Promise<CreateSettlementResult> {
+  const { data, error } = await createAdminClient().rpc("create_staff_tip_settlement", {
     p_eatery_id: eateryId,
   });
   if (error) throw error;

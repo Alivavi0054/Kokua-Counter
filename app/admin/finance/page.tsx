@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AdminFeeSettingsForm } from "@/components/admin-fee-settings-form";
+import { AdminStaffTipForm } from "@/components/admin-staff-tip-form";
 import { BackfillProcessorFeesButton, ReconcileRefundButton } from "@/components/admin-reconcile-buttons";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
@@ -11,14 +12,51 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TableShell } from "@/components/ui/table-shell";
 import { requireRole } from "@/lib/auth/guards";
-import { formatFeeRate } from "@/lib/fees";
-import { getCurrentFeeRateBps, getFinanceSummary, getReconciliation, listFeeSettings, listRecentRefunds } from "@/lib/finance";
+import { MEAL_VALUE_CENTS } from "@/lib/constants";
+import {
+  assessTipRunway,
+  formatFeeRate,
+  TIP_RUNWAY_ACCUMULATING_DAYS,
+  TIP_RUNWAY_DRAINING_DAYS,
+  TIP_RUNWAY_NET_OUTFLOW_DAYS,
+  type TipRunwayStatus,
+} from "@/lib/fees";
+import {
+  getCurrentFeeRateBps,
+  getCurrentStaffTipSetting,
+  getFinanceSummary,
+  getReconciliation,
+  getStaffTipRunway,
+  listFeeSettings,
+  listRecentRefunds,
+  listStaffTipSettings,
+} from "@/lib/finance";
 import { formatUsdFromCents } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Finance",
-  description: "Operational fees, refunds, disputes and reconciliation.",
+  description: "Operational fees, staff tips, refunds, disputes and reconciliation.",
+};
+
+const runwayCopy: Record<TipRunwayStatus, { badge: string; tone: "success" | "warning" | "info" | "outline" | "destructive"; text: string }> = {
+  empty: {
+    badge: "Empty",
+    tone: "destructive",
+    text: "The tip pool has nothing left, so meals are being redeemed with no staff tip. Meals are not affected.",
+  },
+  draining: {
+    badge: "Draining",
+    tone: "warning",
+    text: `Fewer than ${TIP_RUNWAY_DRAINING_DAYS} days of tips left, or tips arriving slower than they are drawn with under ${TIP_RUNWAY_NET_OUTFLOW_DAYS} days left. Lowering the percentage spreads the pool further; more tips at checkout refill it.`,
+  },
+  balanced: { badge: "Balanced", tone: "success", text: "Tips are being drawn at a sustainable pace." },
+  accumulating: {
+    badge: "Building up",
+    tone: "info",
+    text: `More than ${TIP_RUNWAY_ACCUMULATING_DAYS} days of tips are banked and tips are arriving at least as fast as they are drawn. Consider raising the percentage so the money reaches staff instead of sitting in the pool.`,
+  },
+  idle: { badge: "Idle", tone: "outline", text: "No meals were redeemed in this window, so the tip pool is not being drawn." },
 };
 
 const refundBadge = { succeeded: "success", pending: "info", requested: "warning", failed: "destructive", canceled: "outline" } as const;
@@ -39,13 +77,17 @@ function Metric({ label, value, detail, tone }: { label: string; value: string; 
 
 export default async function AdminFinancePage() {
   await requireRole("admin");
-  const [summary, reconciliation, rateBps, history, refunds] = await Promise.all([
+  const [summary, reconciliation, rateBps, history, refunds, tipSetting, tipHistory, runway] = await Promise.all([
     getFinanceSummary(),
     getReconciliation(),
     getCurrentFeeRateBps(),
     listFeeSettings(10),
     listRecentRefunds(25),
+    getCurrentStaffTipSetting(),
+    listStaffTipSettings(10),
+    getStaffTipRunway(MEAL_VALUE_CENTS, 30),
   ]);
+  const runwayState = runwayCopy[assessTipRunway(runway)];
   const usd = formatUsdFromCents;
   const currentMonth = new Date().toLocaleDateString("en-CA", { timeZone: "Pacific/Honolulu", year: "numeric", month: "2-digit" }).slice(0, 7);
 
@@ -54,7 +96,7 @@ export default async function AdminFinancePage() {
       <PageHeader
         eyebrow="Admin"
         title="Finance"
-        description="Donations and operational fees are tracked in separate ledgers. Every figure below is derived from the ledgers, not from running totals."
+        description="Donations, operational fees and staff tips are tracked in separate ledgers. Every figure below is derived from the ledgers, not from running totals."
       />
 
       {reconciliation.ok ? (
@@ -88,10 +130,100 @@ export default async function AdminFinancePage() {
           <Metric label="Donations received" value={usd(summary.principal_credited_cents)} detail="Principal only, excludes fees" />
           <Metric label="Donations refunded" value={usd(summary.principal_refunded_cents)} detail={`Includes ${usd(summary.chargeback_principal_cents)} lost to chargebacks`} />
           <Metric label="Net donations" value={usd(summary.net_principal_cents)} />
-          <Metric label="Pool balance" value={usd(summary.pool_balance_cents)} detail="Available for meals" tone={summary.pool_balance_cents < 0 ? "warning" : undefined} />
+          <Metric label="Meal pool balance" value={usd(summary.pool_balance_cents)} detail="Available for meals only" tone={summary.pool_balance_cents < 0 ? "warning" : undefined} />
           <Metric label="Redeemed meal value" value={usd(summary.redeemed_value_cents)} />
           <Metric label="Eatery payouts" value={usd(summary.settlements_paid_cents)} detail={`${usd(summary.settlements_pending_cents)} pending`} />
         </div>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="tips">
+        <h2 id="tips" className="font-serif text-2xl font-semibold text-primary">Staff tip pool</h2>
+        <p className="text-sm text-muted-foreground">
+          Optional tips donors chose to add for eatery service staff. Kept apart from the meal pool and never subject to the operational fee. Each redeemed
+          meal draws a staff tip from this pool; when the pool holds less than a full tip, what is left is paid and the draw is marked partial.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Metric label="Tip pool balance" value={usd(summary.tip_pool_balance_cents)} detail="Available for staff tips" tone={summary.tip_pool_balance_cents < 0 ? "warning" : undefined} />
+          <Metric label="Tips received" value={usd(summary.tips_credited_cents)} detail={`${usd(summary.tips_refunded_cents)} refunded, ${usd(summary.chargeback_tip_cents)} of it to chargebacks`} />
+          <Metric
+            label="Staff tips drawn"
+            value={usd(summary.staff_tips_drawn_cents)}
+            detail={`${summary.staff_tip_draws_full_count} full, ${summary.staff_tip_draws_partial_count} partial, ${summary.staff_tip_draws_none_count} with an empty pool`}
+          />
+          <Metric label="Staff tips paid to eateries" value={usd(summary.staff_tips_paid_cents)} detail={`${usd(summary.staff_tips_pending_cents)} in progress, ${usd(summary.staff_tips_unsettled_cents)} not yet settled`} />
+        </div>
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle>Tip pool runway</CardTitle>
+              <Badge variant={runwayState.tone}>{runwayState.badge}</Badge>
+            </div>
+            <CardDescription>
+              Tip pool balance divided by what the current setting would draw at the last {runway.window_days} days&apos; redemption rate.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <p className="text-xs text-muted-foreground">Runway</p>
+                <p className="font-serif text-2xl font-semibold tabular-nums text-primary">
+                  {runway.runway_days === null ? "—" : `${runway.runway_days.toLocaleString("en-US")} days`}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Meals per day</p>
+                <p className="font-serif text-2xl font-semibold tabular-nums text-primary">{runway.redemptions_per_day}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Tips in per day</p>
+                <p className="font-serif text-2xl font-semibold tabular-nums text-primary">{usd(runway.daily_inflow_cents)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Tips wanted per day</p>
+                <p className="font-serif text-2xl font-semibold tabular-nums text-primary">{usd(runway.daily_demand_cents)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {usd(runway.daily_drawn_cents)} actually drawn · net {runway.daily_inflow_cents - runway.daily_demand_cents < 0 ? "−" : "+"}
+                  {usd(Math.abs(runway.daily_inflow_cents - runway.daily_demand_cents))}/day
+                </p>
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {runwayState.text}
+              {runway.partial_draws_in_window + runway.empty_draws_in_window > 0
+                ? ` In this window ${runway.partial_draws_in_window} meal(s) got a partial tip and ${runway.empty_draws_in_window} got none.`
+                : ""}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              Staff tip per meal: {tipSetting.rateBps === 0 ? "off" : `${formatFeeRate(tipSetting.rateBps)} of meal value, minimum ${usd(tipSetting.minCents)}`}
+            </CardTitle>
+            <CardDescription>
+              A share of the meal value, so the tip keeps pace if the meal value changes. Currently up to {usd(runway.target_per_meal_cents)} per{" "}
+              {usd(MEAL_VALUE_CENTS)} meal. This only changes how the tip pool is spent, never what a donor is charged.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <AdminStaffTipForm currentRateBps={tipSetting.rateBps} currentMinCents={tipSetting.minCents} mealValueCents={MEAL_VALUE_CENTS} />
+            <TableShell minWidth="32rem">
+              <thead className="bg-muted/70 text-muted-foreground">
+                <tr><th className="px-4 py-3 font-medium">Effective</th><th className="px-4 py-3 font-medium">Share</th><th className="px-4 py-3 font-medium">Minimum</th><th className="px-4 py-3 font-medium">Reason</th></tr>
+              </thead>
+              <tbody className="divide-y">
+                {tipHistory.map((row) => (
+                  <tr key={row.id}>
+                    <td className="px-4 py-3">{row.effective_at.startsWith("1970") ? "Launch default" : new Date(row.effective_at).toLocaleString("en-US", { timeZone: "Pacific/Honolulu" })}</td>
+                    <td className="px-4 py-3 font-medium">{row.rate_bps === 0 ? "Off" : formatFeeRate(row.rate_bps)}</td>
+                    <td className="px-4 py-3">{usd(row.min_cents)}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{row.note ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </TableShell>
+          </CardContent>
+        </Card>
       </section>
 
       <section className="space-y-3" aria-labelledby="attention">
@@ -100,13 +232,13 @@ export default async function AdminFinancePage() {
           <Metric
             label="Outstanding recovery obligations"
             value={usd(summary.outstanding_recovery_cents)}
-            detail="Refunded or charged-back donations whose money had already been used for meals. Not recovered automatically."
+            detail={`Refunded or charged-back money that had already been used: ${usd(summary.outstanding_meal_recovery_cents)} for meals, ${usd(summary.outstanding_tip_recovery_cents)} for staff tips. Not recovered automatically.`}
             tone={summary.outstanding_recovery_cents > 0 ? "warning" : undefined}
           />
           <Metric
             label="Open disputes"
             value={String(summary.disputes_open_count)}
-            detail={`${usd(summary.disputes_open_principal_cents)} donation + ${usd(summary.disputes_open_fee_cents)} fee at risk`}
+            detail={`${usd(summary.disputes_open_principal_cents)} donation + ${usd(summary.disputes_open_fee_cents)} fee + ${usd(summary.disputes_open_tip_cents)} tip at risk`}
             tone={summary.disputes_open_count > 0 ? "warning" : undefined}
           />
           <Metric
@@ -172,13 +304,14 @@ export default async function AdminFinancePage() {
         {refunds.length === 0 ? (
           <EmptyState title="No refunds yet" />
         ) : (
-          <TableShell minWidth="52rem">
+          <TableShell minWidth="58rem">
             <thead className="bg-muted/70 text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">Requested</th>
                 <th className="px-4 py-3 font-medium">Total</th>
                 <th className="px-4 py-3 font-medium">Donation</th>
                 <th className="px-4 py-3 font-medium">Fee</th>
+                <th className="px-4 py-3 font-medium">Tip</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Details</th>
                 <th className="px-4 py-3 text-right font-medium">Action</th>
@@ -191,12 +324,14 @@ export default async function AdminFinancePage() {
                   <td className="px-4 py-3 font-medium tabular-nums">{usd(refund.amount_cents)}</td>
                   <td className="px-4 py-3 tabular-nums">{usd(refund.principal_cents)}</td>
                   <td className="px-4 py-3 tabular-nums">{usd(refund.fee_cents)}</td>
+                  <td className="px-4 py-3 tabular-nums">{usd(refund.tip_cents)}</td>
                   <td className="px-4 py-3"><Badge variant={refundBadge[refund.status]} className="capitalize">{refund.status}</Badge></td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
                     {refund.source === "external" ? "Created in Stripe · " : ""}
                     {refund.reason ?? "No reason given"}
                     {refund.failure_code ? ` · ${refund.failure_code}` : ""}
                     {refund.recovery_obligation_cents > 0 ? ` · recovery owed ${usd(refund.recovery_obligation_cents)}` : ""}
+                    {refund.tip_recovery_obligation_cents > 0 ? ` · tip recovery owed ${usd(refund.tip_recovery_obligation_cents)}` : ""}
                   </td>
                   <td className="px-4 py-3 text-right">
                     {refund.status === "requested" || refund.status === "pending" ? <ReconcileRefundButton refundId={refund.id} /> : null}

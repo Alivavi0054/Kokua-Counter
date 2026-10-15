@@ -38,6 +38,10 @@ The append-only `pool_ledger` is the source of truth for available funds. Applic
 
 Each donation carries a **5% operational fee added on top** (a $8.00 donation is charged $8.40; the meal pool receives the full $8.00). The fee is configurable by admins, snapshotted per donation, tracked in its own ledger, and refunded proportionally. See [docs/FINANCE.md](docs/FINANCE.md) for the accounting model, refund allocation rules, failure handling and open business questions.
 
+## Staff tips
+
+Donors can add an **optional tip for eatery staff** (nothing is pre-selected). The tip goes to a separate staff tip pool, never the meal pool, and the operational fee is never charged on it: an $8.00 donation with a $2.00 tip is charged $10.40. Each redeemed meal draws a staff tip from that pool (by default 15% of the meal value, minimum $1.00, adjustable by admins). If the pool holds less than a full tip, the remainder is paid and marked partial; an empty pool never blocks a meal. Tips are paid to the eatery as a separate Stripe transfer flagged as a staff tip. See "Staff tips" in [docs/FINANCE.md](docs/FINANCE.md).
+
 ## Technology
 
 - Next.js 16 App Router, React 19, and TypeScript

@@ -33,7 +33,7 @@ export default async function AdminContributionsPage({
   let query = createAdminClient()
     .from("contributions")
     .select(
-      "id, amount_cents, operational_fee_cents, total_charged_cents, fee_rate_bps, refunded_amount_cents, fee_refunded_cents, status, failure_reason, created_at",
+      "id, amount_cents, operational_fee_cents, tip_cents, total_charged_cents, fee_rate_bps, refunded_amount_cents, fee_refunded_cents, tip_refunded_cents, status, failure_reason, created_at",
       { count: "exact" },
     );
   if (status) query = query.eq("status", status);
@@ -46,7 +46,7 @@ export default async function AdminContributionsPage({
       <PageHeader
         eyebrow="Admin"
         title="Contributions"
-        description="Each donation with the operational fee charged on top. Refunds reverse the donation and fee proportionally."
+        description="Each donation with the operational fee charged on top and any staff tip the donor chose. Refunds reverse the donation, fee and tip proportionally."
       />
       <div className="space-y-4">
         <ListSearch
@@ -59,13 +59,14 @@ export default async function AdminContributionsPage({
         {!contributions?.length ? (
           <EmptyState title="No contributions match" />
         ) : (
-          <TableShell minWidth="52rem">
+          <TableShell minWidth="58rem">
             <thead className="bg-muted/70 text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">Date (Hawaiʻi)</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Donation</th>
                 <th className="px-4 py-3 font-medium">Fee</th>
+                <th className="px-4 py-3 font-medium">Staff tip</th>
                 <th className="px-4 py-3 font-medium">Total charged</th>
                 <th className="px-4 py-3 font-medium">Refunded</th>
                 <th className="px-4 py-3 text-right font-medium">Action</th>
@@ -73,7 +74,7 @@ export default async function AdminContributionsPage({
             </thead>
             <tbody className="divide-y">
               {contributions.map((item) => {
-                const remaining = item.total_charged_cents - item.refunded_amount_cents - item.fee_refunded_cents;
+                const remaining = item.total_charged_cents - item.refunded_amount_cents - item.fee_refunded_cents - item.tip_refunded_cents;
                 const refundable = (item.status === "completed" || item.status === "refunded") && remaining > 0;
                 return (
                   <tr key={item.id}>
@@ -83,8 +84,9 @@ export default async function AdminContributionsPage({
                     </td>
                     <td className="px-4 py-3 font-medium tabular-nums">{formatUsdFromCents(item.amount_cents)}</td>
                     <td className="px-4 py-3 tabular-nums">{formatUsdFromCents(item.operational_fee_cents)}</td>
+                    <td className="px-4 py-3 tabular-nums">{formatUsdFromCents(item.tip_cents)}</td>
                     <td className="px-4 py-3 tabular-nums">{formatUsdFromCents(item.total_charged_cents)}</td>
-                    <td className="px-4 py-3 tabular-nums">{formatUsdFromCents(item.refunded_amount_cents + item.fee_refunded_cents)}</td>
+                    <td className="px-4 py-3 tabular-nums">{formatUsdFromCents(item.refunded_amount_cents + item.fee_refunded_cents + item.tip_refunded_cents)}</td>
                     <td className="px-4 py-3 text-right">
                       {refundable ? (
                         <RefundContributionButton
@@ -93,6 +95,8 @@ export default async function AdminContributionsPage({
                           feeCents={item.operational_fee_cents}
                           refundedDonationCents={item.refunded_amount_cents}
                           refundedFeeCents={item.fee_refunded_cents}
+                          tipCents={item.tip_cents}
+                          refundedTipCents={item.tip_refunded_cents}
                         />
                       ) : item.status === "refunded" ? (
                         <Badge variant="outline">Fully refunded</Badge>

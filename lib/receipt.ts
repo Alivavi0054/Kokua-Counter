@@ -6,6 +6,8 @@ export type ReceiptInput = {
   donationCents: number;
   feeCents: number;
   feeRateBps: number;
+  /** Optional tip for eatery staff; omitted or 0 when the donor chose none. */
+  tipCents?: number;
   totalCents: number;
   paidAt: Date;
   operatingOrganization?: string | null;
@@ -15,6 +17,7 @@ export type ReceiptInput = {
 /** Plain-text donation receipt. Amounts are the stored snapshot, identical to what checkout showed. */
 export function buildReceiptEmail(input: ReceiptInput): { subject: string; text: string } {
   const meals = mealsFromCents(input.donationCents);
+  const tipCents = input.tipCents ?? 0;
   const date = new Intl.DateTimeFormat("en-US", { timeZone: "Pacific/Honolulu", dateStyle: "long", timeStyle: "short" }).format(input.paidAt);
   const lines = [
     "Mahalo for your gift to Kōkua Counter!",
@@ -23,12 +26,16 @@ export function buildReceiptEmail(input: ReceiptInput): { subject: string; text:
     `Date: ${date} (Hawaiʻi time)`,
     "",
     `Your donation to the shared meal pool: ${formatUsdFromCents(input.donationCents)}${meals > 0 ? ` (${meals} meal${meals === 1 ? "" : "s"})` : ""}`,
-    ...(input.feeCents > 0 ? [`Operational fee (${formatFeeRate(input.feeRateBps)}): ${formatUsdFromCents(input.feeCents)}`] : []),
+    ...(tipCents > 0 ? [`Tip for eatery staff: ${formatUsdFromCents(tipCents)}`] : []),
+    ...(input.feeCents > 0 ? [`Operational fee (${formatFeeRate(input.feeRateBps)}, on the donation only): ${formatUsdFromCents(input.feeCents)}`] : []),
     `Total charged: ${formatUsdFromCents(input.totalCents)}`,
     "",
     `The meal pool receives your full ${formatUsdFromCents(input.donationCents)} donation.`,
+    ...(tipCents > 0
+      ? [`Your full ${formatUsdFromCents(tipCents)} tip goes to the staff tip pool and is paid to service staff at participating eateries. No fee is taken from it.`]
+      : []),
     ...(input.feeCents > 0
-      ? ["The operational fee was added on top of your donation to help cover platform operating costs such as software, hosting and staff. It is not part of your donation."]
+      ? ["The operational fee was added on top of your donation to help cover platform operating costs such as software, hosting and staff. It is not part of your donation and it is not a tip."]
       : []),
     "",
     `Donations fund the shared pool and are not tax-deductible unless the operating organization is a registered nonprofit.${

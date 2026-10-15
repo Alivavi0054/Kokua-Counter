@@ -48,6 +48,9 @@ describe("statements", () => {
       processorFeesCents: 55,
       disputeFeesCents: 1500,
       mealsRedeemedCents: 800,
+      tipsReceivedCents: 0,
+      tipsRefundedCents: 0,
+      staffTipsDrawnCents: 0,
     });
   });
 

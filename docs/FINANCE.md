@@ -25,6 +25,92 @@ A donor chooses a donation (the **principal**). An **operational fee** is added 
 * The default rate is 500 bps, seeded by the migration as the first row of `fee_settings` (a test asserts it equals
   `DEFAULT_OPERATIONAL_FEE_BPS`). Administrators can change it (0 to 20%) at **Admin → Finance**.
 
+## Staff tips (a second, separate pool)
+
+Added by migration [`0017_staff_tip_pool.sql`](../supabase/migrations/0017_staff_tip_pool.sql).
+
+A donor may add an **optional tip for eatery staff** at checkout ($0 / $1 / $2 / custom, whole dollars up to $100).
+Nothing is pre-selected, and choosing nothing means no tip. The operational fee is charged on the donation only:
+
+| | |
+| --- | --- |
+| Donation to the meal pool | $8.00 |
+| Tip for eatery staff | $2.00 |
+| Operational fee (5%, on the donation only) | $0.40 |
+| **Total** | **$10.40** |
+
+* **Two pools, two ledgers.** The donation goes to `pool_ledger` (meals). The tip goes to `tip_ledger` (staff tips).
+  They are different tables with different balances, so tip money can never fund a meal and meal money can never
+  fund a tip. A test proves a full tip pool cannot fund a hold when the meal pool is empty.
+* **No fee on tips.** `contributions_fee_matches_rate_check` (0012) pins `fee = round(principal × rate)`, so the
+  database itself rejects any fee computed on a tip. 100% of the tip reaches the tip pool.
+* **Hawaiʻi law.** A tip is a voluntary amount the customer chooses. It is optional and donor-chosen, it is never
+  added automatically, and the operational fee is never described as a tip, gratuity or service charge.
+
+### Paying tips out
+
+Each redeemed meal draws a staff tip from the tip pool inside `redeem_qr`, in the same transaction as the meal:
+
+```
+target = max(minimum, round-half-up(meal value × rate))      (rate 0 turns draws off)
+draw   = min(target, tip pool balance)                        (never below zero)
+```
+
+The default is **15% of the meal value with a $1.00 minimum**: $1.20 on an $8 meal, $2.25 on a $15 meal. It is a
+percentage, not a flat amount, so the tip keeps pace if the meal value goes up. Admins can change the percentage
+(0 to 50%) and the minimum ($0 to $20) at **Admin → Finance**. Like the fee, settings are append-only and apply only to
+later redemptions.
+
+**Draw rule: pay what's left.** When the tip pool holds money but less than a full tip, the redemption pays whatever
+is left and is recorded as `partial` (`redemptions.staff_tip_status`, and `partial: true` on the ledger entry). Why
+not pay nothing:
+
+1. Donors gave that money for staff. Holding back a remainder smaller than one tip helps nobody, and it would sit
+   in the pool, stranded, until a new tip arrived.
+2. It is simple to explain and to audit: every cent in the tip pool goes to the next meal(s) served.
+3. It never affects meals. The draw happens after every meal check and cannot fail a redemption.
+
+When the tip pool is empty (or negative after refunds), the draw is $0, the redemption is recorded as `none`, and
+the meal goes through exactly as before. **Meals never wait on tips.**
+
+Drawn tips are paid by an admin settlement, like meals, but always as a **separate Stripe transfer**:
+
+* `create_settlement` (kind `meals`) pays the meal value only, with transfer metadata `kind=meal, staff_tip=false`.
+* `create_staff_tip_settlement` (kind `staff_tips`) pays the drawn tips only, with transfer metadata
+  `kind=staff_tip, staff_tip=true` and the description "Kōkua Counter staff tips (for service staff, not retained by
+  the business)".
+* Each has its own idempotency key and its own failure handling. A failed tip transfer releases only the tips for
+  the next settlement and never touches the meal settlement, and the other way round. Tips still settle when there are
+  no new meals.
+
+### Tip pool runway
+
+Admin → Finance shows **runway = tip pool balance ÷ (recent redemptions per day × current tip per meal)** over the
+last 30 days (`staff_tip_runway`), together with tips coming in per day and the net daily flow:
+
+* **Draining:** under 14 days left, or tips arriving slower than they are drawn with under 45 days left. Lower the
+  percentage, or encourage tips.
+* **Building up:** over 90 days banked and tips arriving at least as fast as they are drawn. Raise the percentage so
+  the money reaches staff instead of sitting in the pool.
+* **Balanced**, **Idle** (no recent meals) or **Empty** otherwise.
+
+### Refunds and disputes with a tip
+
+Refunds and chargebacks split **proportionally across donation, fee and tip** (`allocate_payment_components`, mirrored
+by `allocateRefund`). With no tip it gives exactly the same split as the original two-way rule (tested). The tip part
+is reversed in `tip_ledger`. If that tip was already drawn for staff, the shortfall is recorded as a
+`tip_recovery_obligation_cents`, exactly like a meal recovery obligation. Neither is recovered automatically.
+
+### Before and after, in plain language
+
+* **Before:** the donor paid $8.40. $8.00 went to the meal pool and $0.40 to platform costs. When a student
+  redeemed a meal, $8 left the meal pool, and an admin settlement sent that $8 to the eatery. Service staff got
+  nothing.
+* **After:** the donor pays $10.40 if they choose a $2 tip ($8.40 if they don't). $8.00 goes to the meal pool, $2.00
+  to the tip pool, and $0.40 to platform costs. When a student redeems a meal, $8 leaves the meal pool exactly as before,
+  and up to $1.20 leaves the tip pool for that meal's staff tip. An admin settlement sends the eatery two transfers: the
+  meal money, and separately the staff tips, flagged as tips.
+
 ## What the existing architecture was, and how this extends it
 
 | Area | Before | Now |

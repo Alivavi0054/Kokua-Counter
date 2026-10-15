@@ -21,7 +21,7 @@ describe("operational fee calculation (5% on top)", () => {
     [10000, 500, 10500],
   ])("principal %i -> fee %i, total %i", (principal, fee, total) => {
     const breakdown = calculateFeeBreakdown(principal);
-    expect(breakdown).toEqual({ principalCents: principal, feeRateBps: 500, operationalFeeCents: fee, totalChargedCents: total });
+    expect(breakdown).toEqual({ principalCents: principal, feeRateBps: 500, operationalFeeCents: fee, tipCents: 0, totalChargedCents: total });
   });
 
   it("adds the fee on top: the principal is never reduced", () => {
@@ -86,7 +86,7 @@ describe("operational fee calculation (5% on top)", () => {
     // refunds use the snapshot values, so the earlier payment still allocates against $0.40
     expect(
       allocateRefund({ principalCents: earlier.principalCents, feeCents: earlier.operationalFeeCents, principalAlreadyAllocatedCents: 0, feeAlreadyAllocatedCents: 0, amountCents: 420 }),
-    ).toEqual({ principalCents: 400, feeCents: 20 });
+    ).toEqual({ principalCents: 400, feeCents: 20, tipCents: 0 });
   });
 });
 
@@ -94,11 +94,11 @@ describe("refund allocation", () => {
   const base = { principalCents: 800, feeCents: 40, principalAlreadyAllocatedCents: 0, feeAlreadyAllocatedCents: 0 };
 
   it("full refund returns the whole charge: $8.00 + $0.40 = $8.40", () => {
-    expect(allocateRefund({ ...base, amountCents: 840 })).toEqual({ principalCents: 800, feeCents: 40 });
+    expect(allocateRefund({ ...base, amountCents: 840 })).toEqual({ principalCents: 800, feeCents: 40, tipCents: 0 });
   });
 
   it("partial refund of $4.20 is $4.00 principal and $0.20 fee", () => {
-    expect(allocateRefund({ ...base, amountCents: 420 })).toEqual({ principalCents: 400, feeCents: 20 });
+    expect(allocateRefund({ ...base, amountCents: 420 })).toEqual({ principalCents: 400, feeCents: 20, tipCents: 0 });
   });
 
   it("components always sum to the refund amount and stay within the originals, for every amount", () => {
@@ -116,16 +116,16 @@ describe("refund allocation", () => {
     // 840 = 3 x 280; 280 * 40/840 = 13.33 -> fee 13 each time; final takes exact remainder
     let principalUsed = 0;
     let feeUsed = 0;
-    const issued: Array<{ principalCents: number; feeCents: number }> = [];
+    const issued: Array<{ principalCents: number; feeCents: number; tipCents: number }> = [];
     for (const amount of [280, 280, 280]) {
       const split = allocateRefund({ ...base, principalAlreadyAllocatedCents: principalUsed, feeAlreadyAllocatedCents: feeUsed, amountCents: amount });
       issued.push(split);
       principalUsed += split.principalCents;
       feeUsed += split.feeCents;
     }
-    expect(issued[0]).toEqual({ principalCents: 267, feeCents: 13 });
-    expect(issued[1]).toEqual({ principalCents: 267, feeCents: 13 });
-    expect(issued[2]).toEqual({ principalCents: 266, feeCents: 14 });
+    expect(issued[0]).toEqual({ principalCents: 267, feeCents: 13, tipCents: 0 });
+    expect(issued[1]).toEqual({ principalCents: 267, feeCents: 13, tipCents: 0 });
+    expect(issued[2]).toEqual({ principalCents: 266, feeCents: 14, tipCents: 0 });
     expect(principalUsed).toBe(800);
     expect(feeUsed).toBe(40);
   });
@@ -169,6 +169,7 @@ describe("refund allocation", () => {
     expect(allocateRefund({ principalCents: 800, feeCents: 0, principalAlreadyAllocatedCents: 0, feeAlreadyAllocatedCents: 0, amountCents: 300 })).toEqual({
       principalCents: 300,
       feeCents: 0,
+      tipCents: 0,
     });
   });
 });

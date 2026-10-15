@@ -36,10 +36,11 @@ function rows(table, url) {
   }
   if (table === "qr_codes") return [{ id: "q1", status: "redeemed", created_at: "2026-10-07T18:00:00Z", expires_at: "2026-10-07T18:10:00Z", redeemed_at: "2026-10-07T18:04:00Z" }, { id: "q2", status: "expired", created_at: "2026-10-06T18:00:00Z", expires_at: "2026-10-06T18:10:00Z", redeemed_at: null }];
   if (table === "contributions") return [
-    { id: "c1", amount_cents: 800, operational_fee_cents: 40, total_charged_cents: 840, fee_rate_bps: 500, refunded_amount_cents: 0, fee_refunded_cents: 0, status: "completed", failure_reason: null, created_at: "2026-10-07T12:00:00Z" },
-    { id: "c2", amount_cents: 800, operational_fee_cents: 40, total_charged_cents: 840, fee_rate_bps: 500, refunded_amount_cents: 800, fee_refunded_cents: 40, status: "refunded", failure_reason: null, created_at: "2026-10-06T12:00:00Z" },
+    { id: "c1", amount_cents: 800, operational_fee_cents: 40, tip_cents: 0, total_charged_cents: 840, fee_rate_bps: 500, refunded_amount_cents: 0, fee_refunded_cents: 0, tip_refunded_cents: 0, status: "completed", failure_reason: null, created_at: "2026-10-07T12:00:00Z" },
+    { id: "c2", amount_cents: 800, operational_fee_cents: 40, tip_cents: 0, total_charged_cents: 840, fee_rate_bps: 500, refunded_amount_cents: 800, fee_refunded_cents: 40, tip_refunded_cents: 0, status: "refunded", failure_reason: null, created_at: "2026-10-06T12:00:00Z" },
   ];
   if (table === "redemptions") return [{ id: "r1", eatery_id: "e1", amount_cents: 800, redeemed_at: "2026-10-07T18:04:00Z" }];
+  if (table === "staff_tip_settings") return [{ id: "t1", rate_bps: 1500, min_cents: 100, effective_at: "1970-01-01T00:00:00Z", note: "Default: 15% of meal value, minimum $1.00", created_at: "2026-10-01T00:00:00Z" }];
   if (table === "fee_settings") return [{ id: "f1", rate_bps: 500, effective_at: "1970-01-01T00:00:00Z", note: "Default 5% operational fee", created_at: "2026-10-01T00:00:00Z" }];
   if (table === "organizations" || table === "school_registrations") return [];
   return [];
@@ -78,6 +79,15 @@ export function startMock(port) {
       if (url.pathname.startsWith("/rest/v1/rpc/")) {
         const fn = url.pathname.split("/").pop();
         if (fn === "current_fee_rate_bps") return send(200, 500);
+        if (fn === "current_staff_tip_setting") return send(200, [{ rate_bps: 1500, min_cents: 100 }]);
+        if (fn === "get_tip_pool_balance") return send(200, 4200);
+        if (fn === "staff_tip_runway") {
+          return send(200, {
+            window_days: 30, balance_cents: 4200, target_per_meal_cents: 120, rate_bps: 1500, min_cents: 100,
+            redemptions_in_window: 60, partial_draws_in_window: 0, empty_draws_in_window: 0, redemptions_per_day: 2,
+            daily_demand_cents: 240, daily_inflow_cents: 200, daily_drawn_cents: 240, runway_days: 17.5,
+          });
+        }
         if (fn === "rate_limit_hit") return send(200, { ok: true, retry_after_ms: 0 });
         if (fn === "create_qr_hold") {
           if (qr.id && qr.status === "active") return send(200, { ok: false, error_code: "active_pass_exists" });
@@ -91,8 +101,14 @@ export function startMock(port) {
         if (fn === "finance_reconciliation") return send(200, { ok: true, issues: [] });
         if (fn === "contributions_missing_processor_fee") return send(200, []);
         if (fn === "finance_summary") {
-          const zero = ["principal_credited_cents", "principal_refunded_cents", "net_principal_cents", "chargeback_principal_cents", "fees_charged_cents", "fees_refunded_cents", "net_fees_retained_cents", "processor_fees_cents", "dispute_fees_cents", "net_operational_revenue_cents", "pool_balance_cents", "redeemed_value_cents", "settlements_paid_cents", "settlements_pending_cents", "pending_contributions_count", "pending_contributions_total_cents", "refunds_requested_count", "refunds_pending_count", "refunds_succeeded_count", "refunds_failed_count", "outstanding_recovery_cents", "disputes_open_count", "disputes_open_principal_cents", "disputes_open_fee_cents"];
-          return send(200, Object.fromEntries(zero.map((k) => [k, 0])));
+          const zero = ["principal_credited_cents", "principal_refunded_cents", "net_principal_cents", "chargeback_principal_cents", "fees_charged_cents", "fees_refunded_cents", "net_fees_retained_cents", "processor_fees_cents", "dispute_fees_cents", "net_operational_revenue_cents", "pool_balance_cents", "redeemed_value_cents", "settlements_paid_cents", "settlements_pending_cents", "pending_contributions_count", "pending_contributions_total_cents", "refunds_requested_count", "refunds_pending_count", "refunds_succeeded_count", "refunds_failed_count", "outstanding_recovery_cents", "disputes_open_count", "disputes_open_principal_cents", "disputes_open_fee_cents",
+            "tips_refunded_cents", "chargeback_tip_cents", "staff_tip_draws_partial_count", "staff_tip_draws_none_count", "staff_tips_pending_cents",
+            "outstanding_meal_recovery_cents", "outstanding_tip_recovery_cents", "disputes_open_tip_cents"];
+          return send(200, {
+            ...Object.fromEntries(zero.map((k) => [k, 0])),
+            tips_credited_cents: 6000, net_tips_cents: 6000, tip_pool_balance_cents: 4200, staff_tips_drawn_cents: 1800,
+            staff_tip_draws_full_count: 15, staff_tips_paid_cents: 1200, staff_tips_unsettled_cents: 600,
+          });
         }
         return send(200, 0);
       }
