@@ -1,6 +1,23 @@
-export const USER_ROLES = ["student", "eatery", "admin"] as const;
+export const USER_ROLES = ["student", "eatery", "eatery_admin", "admin"] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];
+
+/** Accounts that belong to one eatery: its eatery admins and its staff. Both can scan passes. */
+export const EATERY_ROLES = ["eatery", "eatery_admin"] as const satisfies readonly UserRole[];
+
+export function isEateryRole(role: string | null | undefined): role is (typeof EATERY_ROLES)[number] {
+  return role === "eatery" || role === "eatery_admin";
+}
+
+export type RoleArea = "student" | "eatery" | "admin";
+
+/** The section of the site a role lives in. Eatery admins and eatery staff share /eatery. */
+export function roleArea(role: string | null | undefined): RoleArea | null {
+  if (role === "admin") return "admin";
+  if (isEateryRole(role)) return "eatery";
+  if (role === "student") return "student";
+  return null;
+}
 
 export function isUserRole(value: string): value is UserRole {
   return (USER_ROLES as readonly string[]).includes(value);
@@ -27,6 +44,7 @@ export function roleHome(role: string | null | undefined): string {
     case "student":
       return "/student";
     case "eatery":
+    case "eatery_admin":
       return "/eatery";
     case "admin":
       return "/admin";
@@ -37,6 +55,7 @@ export function roleHome(role: string | null | undefined): string {
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   student: "Student",
-  eatery: "Eatery",
-  admin: "Administrator",
+  eatery: "Eatery staff",
+  eatery_admin: "Eatery admin",
+  admin: "Owner admin",
 };

@@ -38,6 +38,17 @@ The append-only `pool_ledger` is the source of truth for available funds. Applic
 
 Each donation carries a **5% operational fee added on top** (a $8.00 donation is charged $8.40; the meal pool receives the full $8.00). The fee is configurable by admins, snapshotted per donation, tracked in its own ledger, and refunded proportionally. See [docs/FINANCE.md](docs/FINANCE.md) for the accounting model, refund allocation rules, failure handling and open business questions.
 
+## Accounts and roles
+
+| Role | Who | Can |
+| --- | --- | --- |
+| Owner admin (`admin`) | The program team | Everything: all eateries with per-eatery totals, every account (create, disable), fees, tips, refunds, settlements. Sees each eatery's payout **status** only, never bank or identity details. |
+| Eatery admin (`eatery_admin`) | An eatery's manager | Their own eatery only: meals, staff tips, settlement history; connects their own payout account through Stripe's hosted onboarding; sets the daily meal limit (0 pauses) up to the owner's ceiling; creates and disables their staff logins. No settle button. |
+| Eatery staff (`eatery`) | Cashiers | Today's count and the scanner for their eatery. |
+| Student (`student`) | Students | Request and use meal passes. |
+
+Every eatery account belongs to exactly one eatery (`users.eatery_id`); the database refuses to move an account to another eatery. Eatery admin actions run through database functions that take the eatery from the acting account itself, so a request can never reach another eatery, create an admin or create another eatery admin (tested in `tests/db/eatery-roles.test.ts` and the permission matrix).
+
 ## Staff tips
 
 Donors can add an **optional tip for eatery staff** (nothing is pre-selected). The tip goes to a separate staff tip pool, never the meal pool, and the operational fee is never charged on it: an $8.00 donation with a $2.00 tip is charged $10.40. Each redeemed meal draws a staff tip from that pool (by default 15% of the meal value, minimum $1.00, adjustable by admins). If the pool holds less than a full tip, the remainder is paid and marked partial; an empty pool never blocks a meal. Tips are paid to the eatery as a separate Stripe transfer flagged as a staff tip. See "Staff tips" in [docs/FINANCE.md](docs/FINANCE.md).

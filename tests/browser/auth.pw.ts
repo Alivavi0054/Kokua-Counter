@@ -1,11 +1,12 @@
 import { alertBox, expect, test, accounts, expectAccessible, signIn, signInAndWait } from "./helpers";
 
 test.describe("sign in", () => {
-  for (const role of ["admin", "eatery", "student"] as const) {
+  const labels = { admin: "Owner admin", eatery: "Eatery admin", staff: "Eatery staff", student: "Student" } as const;
+  for (const role of ["admin", "eatery", "staff", "student"] as const) {
     test(`${role} lands on their own dashboard and sees their role in the header`, async ({ page }) => {
       await signInAndWait(page, role);
       await expect(page.getByRole("banner").getByRole("button", { name: "Sign out" })).toBeVisible();
-      await expect(page.getByRole("banner")).toContainText(role === "admin" ? "Administrator" : role === "eatery" ? "Eatery" : "Student");
+      await expect(page.getByRole("banner")).toContainText(labels[role]);
     });
   }
 

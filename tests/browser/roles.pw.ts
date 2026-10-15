@@ -78,7 +78,79 @@ test.describe("eatery", () => {
   });
 });
 
+test.describe("eatery admin", () => {
+  test("sees their own eatery's meals, tips, payouts and settlement history, and the daily limit", async ({ page }, testInfo) => {
+    const problems = watchForErrors(page);
+    await signInAndWait(page, "eatery");
+    await expect(page.getByRole("navigation", { name: "Eatery sections" })).toBeVisible();
+    for (const label of ["Meals accepted today", "Meals in the last 30 days", "Meals all time", "Staff tips earned", "Owed, not yet paid", "Paid out"]) {
+      await expect(page.getByText(label, { exact: true })).toBeVisible();
+    }
+    // Only this eatery: 3 meals today in the mock, not the other eatery's 5.
+    await expect(page.getByText("Meals accepted today").locator("xpath=../..")).toContainText("3");
+    const history = page.getByRole("table");
+    await expect(history).toContainText("Staff tips");
+    await expect(history).toContainText("Meals");
+    await expect(page.getByLabel("Meals per day")).toHaveValue("40");
+    await expect(page.getByText("From 0 to 200")).toBeVisible();
+    await expectAccessible(page, "eatery-admin-home", testInfo);
+    await snapshot(page, "eatery-admin-home", testInfo);
+    expect(problems).toEqual([]);
+  });
+
+  test("manages staff logins for their eatery only", async ({ page }, testInfo) => {
+    await signInAndWait(page, "eatery");
+    await page.getByRole("navigation", { name: "Eatery sections" }).getByRole("link", { name: "Staff logins" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Staff logins");
+    const table = page.getByRole("table");
+    await expect(table).toContainText("Kai's Cashier");
+    await expect(table).not.toContainText("Aloha Cashier");
+    await expect(table.getByRole("row", { name: /Kai's Poi Shack/ })).toContainText("This is you");
+    await page.getByLabel("Name").fill("New Cashier");
+    await page.getByLabel("Email").fill("new-cashier@example.com");
+    await page.getByLabel("Temporary password").fill("a-long-password");
+    await page.getByRole("button", { name: "Create staff login" }).click();
+    await expect(page.getByText("Staff login created.")).toBeVisible();
+    await expectAccessible(page, "eatery-staff", testInfo);
+    await snapshot(page, "eatery-staff", testInfo);
+  });
+});
+
+test.describe("eatery staff", () => {
+  test("sees only the counter and the scanner", async ({ page }, testInfo) => {
+    await signInAndWait(page, "staff");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Kai's Poi Shack");
+    await expect(page.getByText("Meals accepted today")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Eatery sections" })).toHaveCount(0);
+    for (const hidden of ["Payouts", "Staff tips earned", "Daily meal limit", "Settlement history"]) {
+      await expect(page.getByText(hidden)).toHaveCount(0);
+    }
+    await expect(page.getByRole("link", { name: "Scan meal pass" })).toBeVisible();
+    await page.goto("/eatery/staff");
+    await expect(page).toHaveURL((url) => url.pathname === "/eatery");
+    await expectAccessible(page, "eatery-staff-home", testInfo);
+    await snapshot(page, "eatery-staff-home", testInfo);
+  });
+});
+
 test.describe("admin", () => {
+  test("sees every eatery broken down, with a total, and payout status only", async ({ page }, testInfo) => {
+    await signInAndWait(page, "admin");
+    await expect(page.getByRole("heading", { name: "Meals by eatery" })).toBeVisible();
+    await page.goto("/admin/eateries");
+    const table = page.getByRole("table");
+    await expect(table).toContainText("Kai's Poi Shack");
+    await expect(table).toContainText("Aloha Plate Lunch");
+    const total = table.locator("tfoot");
+    await expect(total).toContainText("All eateries");
+    await expect(total).toContainText("8"); // 3 + 5 meals today
+    await expect(table).toContainText("Not connected");
+    await expect(table).not.toContainText("acct_");
+    await expect(page.getByLabel("Daily meal ceiling for Kai's Poi Shack")).toHaveValue("200");
+    await expectAccessible(page, "admin-eateries-overview", testInfo);
+    await snapshot(page, "admin-eateries-overview", testInfo);
+  });
+
   test("can reach every section from the admin navigation", async ({ page }, testInfo) => {
     const problems = watchForErrors(page);
     await signInAndWait(page, "admin");

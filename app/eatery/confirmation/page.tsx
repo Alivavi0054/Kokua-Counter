@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/guards";
+import { EATERY_ROLES } from "@/lib/auth/roles";
 
 export const metadata: Metadata = {
   title: "Pass result",
@@ -14,7 +15,8 @@ const resultMessages: Record<string, string> = {
   already_used: "This meal pass has already been used.",
   expired: "This meal pass has expired.",
   unavailable: "Redemption is unavailable for this eatery right now.",
-  eatery_limit: "This eatery has reached its daily pass limit. Please contact the team for next steps.",
+  eatery_limit: "This eatery has reached its daily meal limit. The pass is still valid at another participating eatery.",
+  eatery_paused: "This eatery has paused Kōkua Counter meals. The pass is still valid at another participating eatery.",
   try_later: "There have been too many unsuccessful scans. Please wait before trying again.",
 };
 
@@ -24,7 +26,7 @@ export default async function EateryConfirmationPage({
   searchParams: Promise<{ redemption_id?: string; result?: string }>;
 }) {
   const params = await searchParams;
-  await requireRole("eatery");
+  await requireRole(EATERY_ROLES);
   if (params.redemption_id) {
     return (
       <Card className="mx-auto max-w-lg border-success/40">

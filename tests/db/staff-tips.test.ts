@@ -63,7 +63,7 @@ const summary = async () => (await rpc("public.finance_summary()")) as Record<st
 beforeEach(async () => {
   db = await createMigratedDb();
   counter = 0;
-  eateryId = (await rows<{ id: string }>("SELECT id FROM public.eateries LIMIT 1"))[0].id;
+  eateryId = (await rows<{ id: string }>("SELECT id FROM public.eateries WHERE slug = 'test-eatery'"))[0].id;
 }, 60_000);
 
 describe("checkout with a tip", () => {

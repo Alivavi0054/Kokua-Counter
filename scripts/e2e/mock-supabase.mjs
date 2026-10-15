@@ -3,16 +3,30 @@ import http from "node:http";
 
 export const accounts = {
   "admin@example.com": { id: "11111111-1111-4111-8111-111111111111", role: "admin", name: "Program Admin", active: true, confirmed: true },
-  "eatery@example.com": { id: "22222222-2222-4222-8222-222222222222", role: "eatery", name: "Kai's Poi Shack", active: true, confirmed: true },
+  "eatery@example.com": { id: "22222222-2222-4222-8222-222222222222", role: "eatery_admin", name: "Kai's Poi Shack", active: true, confirmed: true, eatery: "11111111-eeee-4eee-8eee-111111111111" },
+  "staff@example.com": { id: "88888888-8888-4888-8888-888888888888", role: "eatery", name: "Kai's Cashier", active: true, confirmed: true, eatery: "11111111-eeee-4eee-8eee-111111111111" },
+  "other-staff@example.com": { id: "99999999-9999-4999-8999-999999999999", role: "eatery", name: "Aloha Cashier", active: true, confirmed: true, eatery: "22222222-eeee-4eee-8eee-222222222222" },
   "student@hawaii.edu": { id: "33333333-3333-4333-8333-333333333333", role: "student", name: "Student 4821", active: true, confirmed: true },
   "outsider@gmail.com": { id: "44444444-4444-4444-8444-444444444444", role: "student", name: "Outsider", active: true, confirmed: true },
-  "inactive@example.com": { id: "55555555-5555-4555-8555-555555555555", role: "eatery", name: "Inactive", active: false, confirmed: true },
+  "inactive@example.com": { id: "55555555-5555-4555-8555-555555555555", role: "eatery", name: "Inactive", active: false, confirmed: true, eatery: "11111111-eeee-4eee-8eee-111111111111" },
   "unconfirmed@hawaii.edu": { id: "66666666-6666-4666-8666-666666666666", role: "student", name: "New Student", active: true, confirmed: false },
   "noprofile@example.com": { id: "77777777-7777-4777-8777-777777777777", role: null, name: null, active: true, confirmed: true },
 };
 const byId = Object.fromEntries(Object.entries(accounts).map(([email, a]) => [a.id, { ...a, email }]));
 const userJson = (a) => ({ id: a.id, aud: "authenticated", role: "authenticated", email: a.email, email_confirmed_at: a.confirmed ? "2026-10-01T00:00:00Z" : null, app_metadata: {}, user_metadata: {}, created_at: "2026-10-01T00:00:00Z" });
-const sampleUsers = Object.values(byId).filter((a) => a.role).map((a) => ({ id: a.id, role: a.role, display_name: a.name, is_active: a.active, created_at: "2026-10-02T10:00:00Z" }));
+const profile = (a) => ({ id: a.id, role: a.role, display_name: a.name, is_active: a.active, eatery_id: a.eatery ?? null, created_at: "2026-10-02T10:00:00Z" });
+const sampleUsers = Object.values(byId).filter((a) => a.role).map(profile);
+export const EATERY_IDS = { kais: "11111111-eeee-4eee-8eee-111111111111", aloha: "22222222-eeee-4eee-8eee-222222222222" };
+const eateryRows = [
+  { id: EATERY_IDS.kais, name: "Kai's Poi Shack", slug: "kais-poi-shack", island: "Oʻahu", address: "123 Kapiʻolani Blvd", contact_email: "eatery@example.com", is_active: true, stripe_connect_account_id: null, daily_meal_limit: 40, meal_limit_ceiling: 200, created_at: "2026-10-02T10:00:00Z" },
+  { id: EATERY_IDS.aloha, name: "Aloha Plate Lunch", slug: "aloha-plate-lunch", island: "Maui", address: "45 Front St", contact_email: "aloha@example.com", is_active: true, stripe_connect_account_id: "acct_test_123", daily_meal_limit: 200, meal_limit_ceiling: 200, created_at: "2026-10-02T10:00:00Z" },
+];
+const overviewRow = (e, meals) => ({
+  eatery_id: e.id, name: e.name, island: e.island, is_active: e.is_active, daily_meal_limit: e.daily_meal_limit, meal_limit_ceiling: e.meal_limit_ceiling,
+  meals_today: meals, meals_30d: meals * 12, meals_total: meals * 40, meal_value_total_cents: meals * 40 * 800, staff_tips_total_cents: meals * 40 * 120,
+  unsettled_meal_cents: meals * 800, unsettled_tip_cents: meals * 120, in_progress_cents: 0, paid_meal_cents: meals * 39 * 800, paid_tip_cents: meals * 39 * 120,
+  last_redeemed_at: "2026-10-14T20:00:00Z",
+});
 
 // One in-memory student pass, so the browser tests can request a pass and then "redeem" it.
 const qr = { id: null, expiresAt: null, status: "active", redeemedAt: null };
@@ -21,14 +35,15 @@ function rows(table, url) {
   const q = url.searchParams;
   if (table === "users") {
     const id = (q.get("id") || "").replace("eq.", "");
-    if (id) { const a = byId[id]; return a && a.role ? [{ id, role: a.role, display_name: a.name, is_active: a.active }] : []; }
+    if (id) { const a = byId[id]; return a && a.role ? [profile(a)] : []; }
+    const eateryId = (q.get("eatery_id") || "").replace("eq.", "");
+    if (eateryId) return sampleUsers.filter((u) => u.eatery_id === eateryId);
     return sampleUsers;
   }
   if (table === "eateries") {
-    const owner = (q.get("owner_user_id") || "").replace("eq.", "");
-    const eatery = { id: "e1", name: "Kai's Poi Shack", slug: "kais-poi-shack", island: "Oʻahu", address: "123 Kapiʻolani Blvd", contact_email: "eatery@example.com", is_active: true, stripe_connect_account_id: null, created_at: "2026-10-02T10:00:00Z" };
-    if (owner) return owner === accounts["eatery@example.com"].id ? [eatery] : [];
-    return [eatery, { ...eatery, id: "e2", name: "Aloha Plate Lunch", island: "Maui", stripe_connect_account_id: "acct_test_123" }];
+    const id = (q.get("id") || "").replace("eq.", "");
+    if (id) return eateryRows.filter((e) => e.id === id);
+    return eateryRows;
   }
   if (table === "public_eateries") return [{ name: "Kai's Poi Shack", slug: "kais-poi-shack", island: "Oʻahu", address: "123 Kapiʻolani Blvd" }, { name: "Aloha Plate Lunch", slug: "aloha-plate-lunch", island: "Maui", address: "45 Front St" }];
   if (table === "qr_codes" && (url.searchParams.get("id") || "").startsWith("eq.") && qr.id) {
@@ -41,6 +56,10 @@ function rows(table, url) {
   ];
   if (table === "redemptions") return [{ id: "r1", eatery_id: "e1", amount_cents: 800, redeemed_at: "2026-10-07T18:04:00Z" }];
   if (table === "staff_tip_settings") return [{ id: "t1", rate_bps: 1500, min_cents: 100, effective_at: "1970-01-01T00:00:00Z", note: "Default: 15% of meal value, minimum $1.00", created_at: "2026-10-01T00:00:00Z" }];
+  if (table === "settlements") return [
+    { id: "s1", kind: "meals", amount_cents: 31200, status: "paid", period_start: "2026-10-01T18:00:00Z", period_end: "2026-10-07T20:00:00Z", created_at: "2026-10-08T01:00:00Z" },
+    { id: "s2", kind: "staff_tips", amount_cents: 4680, status: "paid", period_start: "2026-10-01T18:00:00Z", period_end: "2026-10-07T20:00:00Z", created_at: "2026-10-08T01:00:05Z" },
+  ];
   if (table === "fee_settings") return [{ id: "f1", rate_bps: 500, effective_at: "1970-01-01T00:00:00Z", note: "Default 5% operational fee", created_at: "2026-10-01T00:00:00Z" }];
   if (table === "organizations" || table === "school_registrations") return [];
   return [];
@@ -76,9 +95,35 @@ export function startMock(port) {
         return send(200, { access_token: `tok-${a.id}`, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: `ref-${a.id}`, user: u });
       }
       if (url.pathname === "/auth/v1/logout") return send(204);
+      // Supabase admin API (service role): creating and deleting sign-in accounts.
+      if (url.pathname === "/auth/v1/admin/users" && req.method === "POST") {
+        const { email } = JSON.parse(body || "{}");
+        return send(200, userJson({ id: "aaaaaaaa-0000-4000-8000-00000000000a", email, confirmed: true }));
+      }
+      if (url.pathname.startsWith("/auth/v1/admin/users/") && req.method === "DELETE") return send(200, {});
       if (url.pathname.startsWith("/rest/v1/rpc/")) {
         const fn = url.pathname.split("/").pop();
         if (fn === "current_fee_rate_bps") return send(200, 500);
+        if (fn === "eatery_overview") {
+          const args = JSON.parse(body || "{}");
+          const all = [overviewRow(eateryRows[0], 3), overviewRow(eateryRows[1], 5)];
+          return send(200, args.p_eatery_id ? all.filter((r) => r.eatery_id === args.p_eatery_id) : all);
+        }
+        // Eatery admin actions: the real database derives the eatery from the acting account. The
+        // mock mirrors the outcome: only staff at the actor's own eatery can be touched.
+        if (fn === "attach_eatery_staff" || fn === "set_eatery_staff_active" || fn === "set_eatery_daily_limit") {
+          const args = JSON.parse(body || "{}");
+          const actor = byId[args.p_actor];
+          if (!actor || actor.role !== "eatery_admin" || !actor.active) return send(200, { ok: false, error_code: "forbidden" });
+          if (fn === "attach_eatery_staff") return send(200, { ok: true, user_id: args.p_user_id, eatery_id: actor.eatery });
+          if (fn === "set_eatery_daily_limit") {
+            return args.p_limit > 200 ? send(200, { ok: false, error_code: "out_of_range", ceiling: 200 }) : send(200, { ok: true, daily_meal_limit: args.p_limit, ceiling: 200 });
+          }
+          const target = byId[args.p_target];
+          const ok = target && target.id !== actor.id && target.role === "eatery" && target.eatery === actor.eatery;
+          return send(200, ok ? { ok: true } : { ok: false, error_code: "not_found" });
+        }
+        if (fn === "set_eatery_meal_ceiling") return send(200, { ok: true });
         if (fn === "current_staff_tip_setting") return send(200, [{ rate_bps: 1500, min_cents: 100 }]);
         if (fn === "get_tip_pool_balance") return send(200, 4200);
         if (fn === "staff_tip_runway") {

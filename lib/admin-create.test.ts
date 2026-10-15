@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   deleteUser: vi.fn(),
   upsert: vi.fn(),
   insert: vi.fn(),
+  remove: vi.fn(),
+  update: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/guards", () => ({
@@ -16,7 +18,11 @@ vi.mock("@/lib/supabase/admin", () => ({
     auth: { admin: { createUser: mocks.createUser, deleteUser: mocks.deleteUser } },
     from: (table: string) => ({
       upsert: (...args: unknown[]) => mocks.upsert(table, ...args),
-      insert: (...args: unknown[]) => mocks.insert(table, ...args),
+      // The eatery insert returns its id: insert(...).select("id").single()
+      insert: (...args: unknown[]) => ({ select: () => ({ single: () => mocks.insert(table, ...args) }) }),
+      delete: () => ({ eq: (...args: unknown[]) => mocks.remove(table, ...args) }),
+      update: (values: unknown) => ({ eq: (...args: unknown[]) => mocks.update(table, values, ...args) }),
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "eatery-1" }, error: null }) }) }),
     }),
   }),
 }));
@@ -48,7 +54,9 @@ beforeEach(() => {
   mocks.createUser.mockResolvedValue({ data: { user: { id: "auth-user-1" } }, error: null });
   mocks.deleteUser.mockResolvedValue({ error: null });
   mocks.upsert.mockResolvedValue({ error: null });
-  mocks.insert.mockResolvedValue({ error: null });
+  mocks.insert.mockResolvedValue({ data: { id: "eatery-1" }, error: null });
+  mocks.remove.mockResolvedValue({ error: null });
+  mocks.update.mockResolvedValue({ error: null });
 });
 
 describe("POST /api/admin/users", () => {
@@ -87,41 +95,63 @@ describe("POST /api/admin/users", () => {
   });
 });
 
+describe("POST /api/admin/users with an eatery role", () => {
+  it("requires an eatery for eatery admins and staff, and stores it", async () => {
+    expect((await createUser(jsonRequest({ ...userBody, role: "eatery" }))).status).toBe(400);
+    expect((await createUser(jsonRequest({ ...userBody, role: "eatery_admin" }))).status).toBe(400);
+    const response = await createUser(jsonRequest({ ...userBody, role: "eatery", eateryId: "11111111-1111-4111-8111-111111111111" }));
+    expect(response.status).toBe(200);
+    expect(mocks.upsert).toHaveBeenCalledWith("users", expect.objectContaining({ role: "eatery", eatery_id: "11111111-1111-4111-8111-111111111111" }), expect.anything());
+  });
+
+  it("refuses an eatery for owner admins and students", async () => {
+    for (const role of ["admin", "student"]) {
+      expect((await createUser(jsonRequest({ ...userBody, role, eateryId: "11111111-1111-4111-8111-111111111111" }))).status, role).toBe(400);
+    }
+    expect(mocks.createUser).not.toHaveBeenCalled();
+  });
+});
+
 describe("POST /api/admin/eateries", () => {
-  it("creates the eatery and returns its slug", async () => {
+  it("creates the eatery, then its eatery admin attached to it, and returns the slug", async () => {
     const response = await createEatery(jsonRequest(eateryBody));
     expect(response.status).toBe(200);
     expect((await response.json()).slug).toBe("poi-shack");
+    expect(mocks.upsert).toHaveBeenCalledWith("users", expect.objectContaining({ id: "auth-user-1", role: "eatery_admin", eatery_id: "eatery-1" }), expect.anything());
+    expect(mocks.update).toHaveBeenCalledWith("eateries", { owner_user_id: "auth-user-1" }, "id", "eatery-1");
     expect(mocks.deleteUser).not.toHaveBeenCalled();
+    expect(mocks.remove).not.toHaveBeenCalled();
   });
 
-  it("returns a generic error when the owner account cannot be created", async () => {
+  it("returns a generic error and removes the new eatery when the eatery admin account cannot be created", async () => {
     mocks.createUser.mockResolvedValue({ data: { user: null }, error: new Error("email exists") });
     const response = await createEatery(jsonRequest(eateryBody));
     expect(response.status).toBe(409);
     expect(await response.text()).not.toContain("email exists");
     expect(mocks.deleteUser).not.toHaveBeenCalled();
+    expect(mocks.remove).toHaveBeenCalledWith("eateries", "id", "eatery-1");
   });
 
-  it("deletes the auth user when the owner profile upsert fails", async () => {
+  it("removes both the auth user and the eatery when the eatery admin profile fails", async () => {
     mocks.upsert.mockResolvedValue({ error: { message: "nope" } });
     const response = await createEatery(jsonRequest(eateryBody));
     expect(response.status).toBe(500);
     expect(mocks.deleteUser).toHaveBeenCalledWith("auth-user-1");
+    expect(mocks.remove).toHaveBeenCalledWith("eateries", "id", "eatery-1");
   });
 
-  it("deletes the auth user when the eatery insert fails", async () => {
-    mocks.insert.mockResolvedValue({ error: { code: "XX000", message: "nope" } });
+  it("creates no account when the eatery insert fails", async () => {
+    mocks.insert.mockResolvedValue({ data: null, error: { code: "XX000", message: "nope" } });
     const response = await createEatery(jsonRequest(eateryBody));
     expect(response.status).toBe(500);
-    expect(mocks.deleteUser).toHaveBeenCalledWith("auth-user-1");
+    expect(mocks.createUser).not.toHaveBeenCalled();
   });
 
-  it("retries on slug collisions and rolls back if every attempt collides", async () => {
-    mocks.insert.mockResolvedValue({ error: { code: "23505", message: "dup" } });
+  it("retries on slug collisions and gives up without creating an account", async () => {
+    mocks.insert.mockResolvedValue({ data: null, error: { code: "23505", message: "dup" } });
     const response = await createEatery(jsonRequest(eateryBody));
     expect(response.status).toBe(500);
     expect(mocks.insert).toHaveBeenCalledTimes(5);
-    expect(mocks.deleteUser).toHaveBeenCalledWith("auth-user-1");
+    expect(mocks.createUser).not.toHaveBeenCalled();
   });
 });

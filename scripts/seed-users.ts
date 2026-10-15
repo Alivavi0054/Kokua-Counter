@@ -20,7 +20,7 @@ const seedUsers = [
   {
     email: "eatery@example.com",
     password: requireEnv("SEED_EATERY_PASSWORD", "db:seed eatery account"),
-    role: "eatery" as const,
+    role: "eatery_admin" as const,
     displayName: "Eatery Owner",
   },
 ];
@@ -60,6 +60,28 @@ async function ensureUserSeed(entry: (typeof seedUsers)[number]) {
     if (updateError) throw updateError;
   }
 
+  // The eatery admin's eatery has to exist before the account can belong to it.
+  let eateryId: string | null = null;
+  if (entry.role === "eatery_admin") {
+    const { data: eatery, error: eateryError } = await client
+      .from("eateries")
+      .upsert(
+        {
+          name: "Test Eatery",
+          slug: "test-eatery",
+          address: "123 Main St",
+          island: "Oahu",
+          contact_email: entry.email,
+          is_active: true,
+        },
+        { onConflict: "slug" },
+      )
+      .select("id")
+      .single();
+    if (eateryError || !eatery) throw eateryError ?? new Error("Could not seed the eatery");
+    eateryId = eatery.id;
+  }
+
   const { data: profile, error: profileError } = await client
     .from("users")
     .upsert(
@@ -69,6 +91,7 @@ async function ensureUserSeed(entry: (typeof seedUsers)[number]) {
         display_name: entry.displayName,
         public_alias: entry.displayName,
         verified_school_domain: entry.role === "student" ? "hawaii.edu" : null,
+        eatery_id: eateryId,
         is_active: true,
       },
       { onConflict: "id" },
@@ -80,23 +103,9 @@ async function ensureUserSeed(entry: (typeof seedUsers)[number]) {
     throw profileError;
   }
 
-  if (entry.role === "eatery") {
-    const { error: eateryError } = await client.from("eateries").upsert(
-      {
-        owner_user_id: userId,
-        name: "Test Eatery",
-        slug: "test-eatery",
-        address: "123 Main St",
-        island: "Oahu",
-        contact_email: entry.email,
-        is_active: true,
-      },
-      { onConflict: "slug" },
-    );
-
-    if (eateryError) {
-      throw eateryError;
-    }
+  if (eateryId) {
+    const { error: ownerError } = await client.from("eateries").update({ owner_user_id: userId }).eq("id", eateryId);
+    if (ownerError) throw ownerError;
   }
 
   console.log(`Seeded ${entry.role} account.`);

@@ -3,6 +3,7 @@ import {
   createOnboardingLink,
   createRecipientAccount,
   getPayoutReadiness,
+  getPayoutStatus,
   isPlatformNotReadyError,
   onboardingLinkParams,
   recipientAccountParams,
@@ -64,6 +65,15 @@ describe("eatery payout accounts (Stripe Accounts v2)", () => {
     const { stripe, retrieve } = fakeStripe();
     await getPayoutReadiness(stripe, "acct_9");
     expect(retrieve).toHaveBeenCalledWith("acct_9", { include: ["configuration.recipient"] });
+  });
+
+  it("reports payout status for the owner admin: connected, pending or restricted, nothing else", async () => {
+    expect(await getPayoutStatus(fakeStripe().stripe, null)).toBe("not_connected");
+    expect(await getPayoutStatus(fakeStripe({ status: "active" }).stripe, "acct_1")).toBe("connected");
+    expect(await getPayoutStatus(fakeStripe({ status: "pending" }).stripe, "acct_1")).toBe("pending");
+    expect(await getPayoutStatus(fakeStripe({ status: "restricted" }).stripe, "acct_1")).toBe("restricted");
+    expect(await getPayoutStatus(fakeStripe({ status: "unsupported" }).stripe, "acct_1")).toBe("restricted");
+    expect(await getPayoutStatus(fakeStripe({ retrieveError: new Error("network") }).stripe, "acct_1")).toBe("unknown");
   });
 
   it("recognises 'the platform is not set up for Connect' errors from Stripe", () => {

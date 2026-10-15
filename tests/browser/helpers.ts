@@ -19,7 +19,10 @@ export const MOCK = `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? "54399"}`;
 
 export const accounts = {
   admin: { email: "admin@example.com", home: "/admin" },
+  // The eatery's eatery admin (connects payouts, sets the limit, manages staff).
   eatery: { email: "eatery@example.com", home: "/eatery" },
+  // An eatery staff login (scans passes only).
+  staff: { email: "staff@example.com", home: "/eatery" },
   student: { email: "student@hawaii.edu", home: "/student" },
 } as const;
 

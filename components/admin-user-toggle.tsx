@@ -3,7 +3,16 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 
-export function UserActiveToggle({ userId, isActive }: { userId: string; isActive: boolean }) {
+/** Activate/deactivate an account. `endpoint` is the owner admin route by default, or the eatery admin's staff route. */
+export function UserActiveToggle({
+  userId,
+  isActive,
+  endpoint = "/api/admin/users",
+}: {
+  userId: string;
+  isActive: boolean;
+  endpoint?: "/api/admin/users" | "/api/eatery/staff";
+}) {
   const [active, setActive] = useState(isActive);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -12,7 +21,7 @@ export function UserActiveToggle({ userId, isActive }: { userId: string; isActiv
     const next = !active;
     setError(null);
     startTransition(async () => {
-      const response = await fetch(`/api/admin/users/${userId}`, {
+      const response = await fetch(`${endpoint}/${userId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_active: next }),

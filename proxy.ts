@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isUserRole, roleHome } from "@/lib/auth/roles";
+import { isUserRole, roleArea, roleHome } from "@/lib/auth/roles";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { isAllowedRedirect } from "@/lib/security";
 
@@ -154,7 +154,9 @@ export async function proxy(request: NextRequest) {
     const role = profile?.is_active && typeof profile.role === "string" && isUserRole(profile.role)
       ? profile.role
       : null;
-    if (role && area && role !== area) {
+    // Inside /eatery, staff logins management is for the eatery admin only.
+    const adminOnlyEateryPage = path.startsWith("/eatery/staff") && role !== "eatery_admin";
+    if (role && area && (roleArea(role) !== area || adminOnlyEateryPage)) {
       return addSecurityHeaders(NextResponse.redirect(new URL(roleHome(role), request.url)));
     }
     if (role && path === "/auth/login") {

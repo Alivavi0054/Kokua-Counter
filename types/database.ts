@@ -6,7 +6,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
-export type UserRole = "student" | "eatery" | "admin";
+export type UserRole = "student" | "eatery" | "eatery_admin" | "admin";
 export type ContributionStatus = "pending" | "completed" | "failed" | "refunded";
 export type QrStatus = "active" | "redeemed" | "expired" | "cancelled";
 export type RedemptionStatus = "completed" | "reversed";
@@ -60,6 +60,7 @@ export type Database = {
           voucher_code_hash: string | null;
           voucher_region: string | null;
           is_active: boolean;
+          eatery_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -72,6 +73,7 @@ export type Database = {
           voucher_code_hash?: string | null;
           voucher_region?: string | null;
           is_active?: boolean;
+          eatery_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -90,7 +92,7 @@ export type Database = {
       eateries: {
         Row: {
           id: string;
-          owner_user_id: string;
+          owner_user_id: string | null;
           name: string;
           slug: string;
           address: string;
@@ -98,12 +100,14 @@ export type Database = {
           contact_email: string;
           stripe_connect_account_id: string | null;
           is_active: boolean;
+          daily_meal_limit: number;
+          meal_limit_ceiling: number;
           created_at: string;
           updated_at: string;
         };
         Insert: {
           id?: string;
-          owner_user_id: string;
+          owner_user_id?: string | null;
           name: string;
           slug: string;
           address: string;
@@ -115,7 +119,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
-          owner_user_id?: string;
+          owner_user_id?: string | null;
           name?: string;
           slug?: string;
           address?: string;
@@ -123,6 +127,8 @@ export type Database = {
           contact_email?: string;
           stripe_connect_account_id?: string | null;
           is_active?: boolean;
+          daily_meal_limit?: number;
+          meal_limit_ceiling?: number;
           updated_at?: string;
         };
         Relationships: [];
@@ -725,6 +731,38 @@ export type Database = {
       create_staff_tip_settlement: {
         Args: { p_eatery_id: string; p_now?: string };
         Returns: Json;
+      };
+      attach_eatery_staff: {
+        Args: { p_actor: string; p_user_id: string; p_display_name: string };
+        Returns: Json;
+      };
+      set_eatery_staff_active: {
+        Args: { p_actor: string; p_target: string; p_active: boolean };
+        Returns: Json;
+      };
+      set_eatery_daily_limit: { Args: { p_actor: string; p_limit: number }; Returns: Json };
+      set_eatery_meal_ceiling: { Args: { p_eatery_id: string; p_ceiling: number }; Returns: Json };
+      eatery_overview: {
+        Args: { p_eatery_id?: string | null; p_now?: string };
+        Returns: Array<{
+          eatery_id: string;
+          name: string;
+          island: string;
+          is_active: boolean;
+          daily_meal_limit: number;
+          meal_limit_ceiling: number;
+          meals_today: number;
+          meals_30d: number;
+          meals_total: number;
+          meal_value_total_cents: number;
+          staff_tips_total_cents: number;
+          unsettled_meal_cents: number;
+          unsettled_tip_cents: number;
+          in_progress_cents: number;
+          paid_meal_cents: number;
+          paid_tip_cents: number;
+          last_redeemed_at: string | null;
+        }>;
       };
       staff_tip_runway: {
         Args: { p_meal_value_cents: number; p_window_days?: number; p_now?: string };

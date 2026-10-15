@@ -34,6 +34,7 @@ export type RedeemResult =
         | "expired"
         | "unavailable"
         | "eatery_limit"
+        | "eatery_paused"
         | "try_later";
     };
 
@@ -187,6 +188,7 @@ export async function redeemQr(params: {
       | "expired"
       | "unavailable"
       | "eatery_limit"
+      | "eatery_paused"
       | "try_later",
   };
 }

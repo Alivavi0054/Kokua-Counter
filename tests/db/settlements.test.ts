@@ -33,7 +33,7 @@ const markResult = (id: unknown, status: string, transfer: string | null = null)
 beforeEach(async () => {
   db = await createMigratedDb();
   counter = 0;
-  eateryId = (await db.query<{ id: string }>("SELECT id FROM public.eateries LIMIT 1")).rows[0].id;
+  eateryId = (await db.query<{ id: string }>("SELECT id FROM public.eateries WHERE slug = 'test-eatery'")).rows[0].id;
 }, 60_000);
 
 describe("create_settlement", () => {

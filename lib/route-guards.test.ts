@@ -24,11 +24,15 @@ const PUBLIC_ROUTES: Record<string, string> = {
   "schools/register": "rate limit + validation",
 };
 
-function expectedRole(route: string): string | null {
-  if (route.startsWith("admin/")) return "admin";
-  if (route.startsWith("eatery/")) return "eatery";
-  if (route === "qr/redeem") return "eatery";
-  if (route.startsWith("qr/")) return "student";
+// The exact guard each route must call. Eatery routes (staff logins, settings, payouts) are for the
+// eatery admin only; scanning is for eatery admins and eatery staff (EATERY_ROLES).
+const GUARDS = ['requireApiRole("admin")', 'requireApiRole("eatery_admin")', 'requireApiRole("eatery")', "requireApiRole(EATERY_ROLES)", 'requireApiRole("student")'];
+
+function expectedGuard(route: string): string | null {
+  if (route.startsWith("admin/")) return 'requireApiRole("admin")';
+  if (route.startsWith("eatery/")) return 'requireApiRole("eatery_admin")';
+  if (route === "qr/redeem") return "requireApiRole(EATERY_ROLES)";
+  if (route.startsWith("qr/")) return 'requireApiRole("student")';
   return null;
 }
 
@@ -44,12 +48,12 @@ describe("API route permissions", () => {
 
   it("every route is either public-by-design or guarded with the right role", () => {
     for (const { name, source } of routes) {
-      const role = expectedRole(name);
-      if (role) {
-        expect(source, `${name} must call requireApiRole("${role}")`).toContain(`requireApiRole("${role}")`);
+      const guard = expectedGuard(name);
+      if (guard) {
+        expect(source, `${name} must call ${guard}`).toContain(guard);
         // A route for one role must not be satisfied by a different role's guard.
-        for (const other of ["admin", "eatery", "student"].filter((r) => r !== role)) {
-          expect(source, `${name} must not use requireApiRole("${other}")`).not.toContain(`requireApiRole("${other}")`);
+        for (const other of GUARDS.filter((g) => g !== guard)) {
+          expect(source, `${name} must not use ${other}`).not.toContain(other);
         }
       } else {
         expect(Object.keys(PUBLIC_ROUTES), `${name} has no role guard and is not in the public allowlist`).toContain(name);
@@ -67,9 +71,12 @@ describe("API route permissions", () => {
 
 describe("page permissions", () => {
   it("each role area is wrapped in a layout that requires that role", () => {
-    for (const role of ["admin", "student", "eatery"]) {
-      const layout = readFileSync(path.join(process.cwd(), "app", role, "layout.tsx"), "utf8");
-      expect(layout).toContain(`requireRole("${role}")`);
+    const required = { admin: 'requireRole("admin")', student: 'requireRole("student")', eatery: "requireRole(EATERY_ROLES)" };
+    for (const [area, guard] of Object.entries(required)) {
+      const layout = readFileSync(path.join(process.cwd(), "app", area, "layout.tsx"), "utf8");
+      expect(layout).toContain(guard);
     }
+    // Staff logins management is eatery-admin only, on top of the eatery layout.
+    expect(readFileSync(path.join(process.cwd(), "app", "eatery", "staff", "page.tsx"), "utf8")).toContain('requireRole("eatery_admin")');
   });
 });

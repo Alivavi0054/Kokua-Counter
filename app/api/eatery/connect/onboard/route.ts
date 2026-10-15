@@ -11,7 +11,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST() {
-  const auth = await requireApiRole("eatery");
+  // Only the eatery admin connects payouts. Staff scanner accounts never see payout setup.
+  const auth = await requireApiRole("eatery_admin");
   if (!auth.ok) return auth.response;
 
   const limited = rateLimit(`eatery-connect-onboard:${auth.user.id}`, 5, 60_000);
@@ -20,10 +21,13 @@ export async function POST() {
   }
 
   const admin = createAdminClient();
+  if (!auth.user.eateryId) {
+    return NextResponse.json({ error: "Could not find your eatery account." }, { status: 404 });
+  }
   const { data: eatery, error } = await admin
     .from("eateries")
     .select("id, name, contact_email, stripe_connect_account_id")
-    .eq("owner_user_id", auth.user.id)
+    .eq("id", auth.user.eateryId)
     .maybeSingle();
 
   if (error || !eatery) {

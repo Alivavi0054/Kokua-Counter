@@ -47,7 +47,7 @@ export function AdminCreateEateryForm() {
     <Card>
       <CardHeader>
         <CardTitle>Create eatery</CardTitle>
-        <CardDescription>Add a new participating eatery and its owner account.</CardDescription>
+        <CardDescription>Add a participating eatery and its eatery admin: the person who connects payouts, sets the daily meal limit and manages staff logins.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-5">
@@ -81,7 +81,7 @@ export function AdminCreateEateryForm() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="new-eatery-owner-name">Owner display name</Label>
+              <Label htmlFor="new-eatery-owner-name">Eatery admin name</Label>
               <Input
                 id="new-eatery-owner-name"
                 value={form.ownerDisplayName}
@@ -90,7 +90,7 @@ export function AdminCreateEateryForm() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="new-eatery-owner-email">Owner email</Label>
+              <Label htmlFor="new-eatery-owner-email">Eatery admin email</Label>
               <Input
                 id="new-eatery-owner-email"
                 type="email"
@@ -100,7 +100,7 @@ export function AdminCreateEateryForm() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="new-eatery-owner-password">Owner password</Label>
+              <Label htmlFor="new-eatery-owner-password">Eatery admin temporary password</Label>
               <Input
                 id="new-eatery-owner-password"
                 type="password"

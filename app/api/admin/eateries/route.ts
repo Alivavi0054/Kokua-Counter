@@ -51,63 +51,67 @@ export async function POST(request: Request) {
   const { name, address, island, ownerEmail, ownerPassword, ownerDisplayName } = parsed.data;
   const admin = createAdminClient();
 
+  // 1. The eatery itself (its first eatery admin is attached below).
+  const baseSlug = slugify(name);
+  let eateryId: string | null = null;
+  let slug = baseSlug;
+  for (let attempt = 0; attempt < 5 && !eateryId; attempt += 1) {
+    const { data: inserted, error: eateryError } = await admin
+      .from("eateries")
+      .insert({ name, slug, address, island, contact_email: ownerEmail, is_active: true })
+      .select("id")
+      .single();
+    if (inserted) {
+      eateryId = inserted.id;
+    } else if (eateryError?.code === "23505") {
+      slug = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
+    } else {
+      console.error("admin/eateries: eatery insert failed", describeError(eateryError));
+      return NextResponse.json({ error: "Could not create the eatery." }, { status: 500 });
+    }
+  }
+  if (!eateryId) {
+    console.error("admin/eateries: could not find a unique slug");
+    return NextResponse.json({ error: "Could not create a unique eatery slug." }, { status: 500 });
+  }
+
+  const removeEatery = async () => {
+    const { error } = await admin.from("eateries").delete().eq("id", eateryId);
+    if (error) console.error("admin/eateries: rollback of eatery failed", eateryId, describeError(error));
+  };
+
+  // 2. Its eatery admin: the person who connects payouts, sets the daily limit and manages staff.
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: ownerEmail,
     password: ownerPassword,
     email_confirm: true,
-    user_metadata: { role: "eatery" },
+    user_metadata: { role: "eatery_admin" },
   });
-
   if (createError || !created.user) {
     console.error("admin/eateries: createUser failed", describeError(createError));
-    return NextResponse.json({ error: "Could not create the eatery owner account." }, { status: 409 });
+    await removeEatery();
+    return NextResponse.json({ error: "Could not create the eatery admin account." }, { status: 409 });
   }
 
   const { error: profileError } = await admin.from("users").upsert(
     {
       id: created.user.id,
-      role: "eatery",
+      role: "eatery_admin",
       display_name: ownerDisplayName,
       public_alias: ownerDisplayName,
+      eatery_id: eateryId,
       is_active: true,
     },
     { onConflict: "id" },
   );
-
   if (profileError) {
-    console.error("admin/eateries: owner profile upsert failed", describeError(profileError));
+    console.error("admin/eateries: eatery admin profile failed", describeError(profileError));
     await rollbackAuthUser(admin, created.user.id, "admin/eateries");
+    await removeEatery();
     return NextResponse.json({ error: "Could not create the eatery." }, { status: 500 });
   }
 
-  const baseSlug = slugify(name);
-  let slug = baseSlug;
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const { error: eateryError } = await admin.from("eateries").insert({
-      owner_user_id: created.user.id,
-      name,
-      slug,
-      address,
-      island,
-      contact_email: ownerEmail,
-      is_active: true,
-    });
-
-    if (!eateryError) {
-      await recordAdminAction({ actorId: auth.user.id, action: "eatery.created", targetType: "eatery", targetId: slug });
-      return NextResponse.json({ message: "Eatery created successfully.", slug });
-    }
-
-    if (eateryError.code !== "23505") {
-      console.error("admin/eateries: eatery insert failed", describeError(eateryError));
-      await rollbackAuthUser(admin, created.user.id, "admin/eateries");
-      return NextResponse.json({ error: "Could not create the eatery." }, { status: 500 });
-    }
-
-    slug = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
-  }
-
-  console.error("admin/eateries: could not find a unique slug");
-  await rollbackAuthUser(admin, created.user.id, "admin/eateries");
-  return NextResponse.json({ error: "Could not create a unique eatery slug." }, { status: 500 });
+  await admin.from("eateries").update({ owner_user_id: created.user.id }).eq("id", eateryId);
+  await recordAdminAction({ actorId: auth.user.id, action: "eatery.created", targetType: "eatery", targetId: slug });
+  return NextResponse.json({ message: "Eatery and its eatery admin created.", slug });
 }

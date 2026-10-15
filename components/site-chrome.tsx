@@ -30,7 +30,7 @@ export async function SiteHeader() {
 
   const home = roleHome(role);
   const roleLabel = role && isUserRole(role) ? ROLE_LABELS[role] : null;
-  const dashboardLabel = role === "admin" ? "Admin" : role === "eatery" ? "Eatery counter" : "My meals";
+  const dashboardLabel = role === "admin" ? "Admin" : role === "eatery_admin" ? "My eatery" : role === "eatery" ? "Eatery counter" : "My meals";
 
   const links = (
     <>

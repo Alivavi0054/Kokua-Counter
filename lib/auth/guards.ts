@@ -9,6 +9,8 @@ export type AppUser = {
   role: UserRole;
   displayName: string;
   isActive: boolean;
+  /** The eatery an eatery admin or eatery staff account belongs to; null for everyone else. */
+  eateryId: string | null;
 };
 
 export type ApiRoleResult =
@@ -27,7 +29,7 @@ export async function loadUser(): Promise<AppUser | null> {
 
   const { data: profile } = await supabase
     .from("users")
-    .select("id, role, display_name, is_active")
+    .select("id, role, display_name, is_active, eatery_id")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -44,6 +46,7 @@ export async function loadUser(): Promise<AppUser | null> {
     role: profile.role,
     displayName: profile.display_name,
     isActive: profile.is_active,
+    eateryId: profile.eatery_id ?? null,
   };
 }
 
@@ -55,16 +58,21 @@ export async function requireUser(): Promise<AppUser> {
   return user;
 }
 
-export async function requireRole(role: UserRole): Promise<AppUser> {
+function hasRole(user: AppUser, role: UserRole | readonly UserRole[]): boolean {
+  return typeof role === "string" ? user.role === role : role.includes(user.role);
+}
+
+/** Pages: one role or any of several (e.g. EATERY_ROLES). */
+export async function requireRole(role: UserRole | readonly UserRole[]): Promise<AppUser> {
   const user = await requireUser();
-  if (user.role !== role) {
+  if (!hasRole(user, role)) {
     // Signed in with the wrong role: send them to their own dashboard rather than a login form.
     redirect(roleHome(user.role));
   }
   return user;
 }
 
-export async function requireApiRole(role: UserRole): Promise<ApiRoleResult> {
+export async function requireApiRole(role: UserRole | readonly UserRole[]): Promise<ApiRoleResult> {
   const user = await loadUser();
   if (!user) {
     return {
@@ -72,7 +80,7 @@ export async function requireApiRole(role: UserRole): Promise<ApiRoleResult> {
       response: NextResponse.json({ error: "Sign in required." }, { status: 401 }),
     };
   }
-  if (user.role !== role) {
+  if (!hasRole(user, role)) {
     return {
       ok: false,
       response: NextResponse.json({ error: "Not permitted." }, { status: 403 }),

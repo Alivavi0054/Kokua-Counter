@@ -6,6 +6,9 @@ import { TableShell } from "@/components/ui/table-shell";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { RefundContributionButton } from "@/components/admin-refund-button";
+import { AdminEateryOverviewTable } from "@/components/admin-eatery-overview-table";
+import { getEateryOverview, sumOverview } from "@/lib/eatery";
+import { payoutStatuses } from "@/lib/eatery-payouts";
 import { requireRole } from "@/lib/auth/guards";
 import { formatUsdFromCents } from "@/lib/utils";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -65,6 +68,14 @@ export default async function AdminPage() {
 
   const recentContributions = recentContributionsResult.data ?? [];
 
+  const [eateryOverview, eateryAccounts] = await Promise.all([
+    getEateryOverview(null),
+    admin.from("eateries").select("id, stripe_connect_account_id"),
+  ]);
+  if (eateryAccounts.error) throw new Error("Could not load eateries.");
+  const statuses = await payoutStatuses((eateryAccounts.data ?? []).map((row) => ({ id: row.id, accountId: row.stripe_connect_account_id })));
+  const eateryRows = eateryOverview.map((row) => ({ ...row, payout_status: statuses.get(row.eatery_id) ?? ("unknown" as const) }));
+
   const contributions = contributionsResult.data ?? [];
   const grossCents = contributions.reduce((total, item) => total + item.amount_cents, 0);
   const refundedCents = contributions.reduce((total, item) => total + item.refunded_amount_cents, 0);
@@ -120,6 +131,17 @@ export default async function AdminPage() {
             </CardContent>
           </Card>
         ))}
+      </section>
+      <section className="space-y-3" aria-labelledby="by-eatery">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 id="by-eatery" className="font-serif text-2xl font-semibold text-primary">Meals by eatery</h2>
+          <Link href="/admin/eateries" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Manage eateries</Link>
+        </div>
+        {eateryRows.length === 0 ? (
+          <EmptyState title="No eateries yet" />
+        ) : (
+          <AdminEateryOverviewTable rows={eateryRows} totals={sumOverview(eateryOverview)} />
+        )}
       </section>
       <section className="space-y-3">
         <h2 className="font-serif text-2xl font-semibold text-primary">Recent redemptions</h2>

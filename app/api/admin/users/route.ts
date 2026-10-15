@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiRole } from "@/lib/auth/guards";
-import { USER_ROLES } from "@/lib/auth/roles";
+import { isEateryRole, USER_ROLES } from "@/lib/auth/roles";
 import { rollbackAuthUser } from "@/lib/admin-accounts";
 import { describeError } from "@/lib/errors";
 import { rateLimit } from "@/lib/rate-limit";
@@ -13,7 +13,9 @@ const createUserSchema = z.object({
   password: z.string().min(8).max(128),
   role: z.enum(USER_ROLES),
   displayName: z.string().trim().min(2).max(120),
-}).strict();
+  // Required for eatery admins and eatery staff, refused for everyone else.
+  eateryId: z.string().uuid().optional(),
+}).strict().refine((body) => isEateryRole(body.role) === Boolean(body.eateryId), { message: "eatery_scope" });
 
 export const runtime = "nodejs";
 
@@ -38,8 +40,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Please complete all required fields." }, { status: 400 });
   }
 
-  const { email, password, role, displayName } = parsed.data;
+  const { email, password, role, displayName, eateryId } = parsed.data;
   const admin = createAdminClient();
+
+  if (eateryId) {
+    const { data: eatery, error: eateryError } = await admin.from("eateries").select("id").eq("id", eateryId).maybeSingle();
+    if (eateryError || !eatery) {
+      return NextResponse.json({ error: "Choose an existing eatery for this account." }, { status: 400 });
+    }
+  }
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email,
@@ -60,6 +69,7 @@ export async function POST(request: Request) {
       display_name: displayName,
       public_alias: displayName,
       verified_school_domain: role === "student" ? "hawaii.edu" : null,
+      eatery_id: eateryId ?? null,
       is_active: true,
     },
     { onConflict: "id" },
@@ -71,6 +81,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not create this account." }, { status: 500 });
   }
 
-  await recordAdminAction({ actorId: auth.user.id, action: "user.created", targetType: "user", targetId: created.user.id, details: { role } });
+  await recordAdminAction({ actorId: auth.user.id, action: "user.created", targetType: "user", targetId: created.user.id, details: { role, ...(eateryId ? { eatery_id: eateryId } : {}) } });
   return NextResponse.json({ message: "User created successfully.", id: created.user.id });
 }

@@ -89,6 +89,26 @@ export async function getPayoutReadiness(stripe: ConnectStripe, accountId: strin
   }
 }
 
+/**
+ * Payout status as the owner admin sees it: status only, never bank details or identity data.
+ * "connected" = Stripe can send transfers; "pending" = Stripe is still reviewing or waiting for the
+ * eatery to finish onboarding; "restricted" = Stripe needs something before payouts can resume.
+ */
+export type PayoutStatus = "not_connected" | "connected" | "pending" | "restricted" | "unknown";
+
+export async function getPayoutStatus(stripe: ConnectStripe, accountId: string | null): Promise<PayoutStatus> {
+  if (!accountId) return "not_connected";
+  try {
+    const account = await stripe.v2.core.accounts.retrieve(accountId, { include: ["configuration.recipient"] });
+    const status = account.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status;
+    if (status === "active") return "connected";
+    if (status === "restricted" || status === "unsupported") return "restricted";
+    return "pending";
+  } catch {
+    return "unknown";
+  }
+}
+
 /** Stripe errors that mean the platform itself is not set up for Connect yet (an admin must fix it in Stripe). */
 export function isPlatformNotReadyError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;

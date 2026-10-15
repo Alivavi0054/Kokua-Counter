@@ -5,16 +5,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { USER_ROLES } from "@/lib/auth/roles";
+import { ROLE_LABELS, USER_ROLES, isEateryRole } from "@/lib/auth/roles";
 
 const initialForm = {
   email: "",
   password: "",
   role: "student" as (typeof USER_ROLES)[number],
   displayName: "",
+  eateryId: "",
 };
 
-export function AdminCreateUserForm() {
+export function AdminCreateUserForm({ eateries }: { eateries: Array<{ id: string; name: string }> }) {
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [form, setForm] = useState(initialForm);
@@ -27,7 +28,13 @@ export function AdminCreateUserForm() {
     const response = await fetch("/api/admin/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify({
+        email: form.email,
+        password: form.password,
+        role: form.role,
+        displayName: form.displayName,
+        ...(isEateryRole(form.role) ? { eateryId: form.eateryId } : {}),
+      }),
     });
 
     const payload = (await response.json()) as { error?: string; message?: string };
@@ -46,7 +53,7 @@ export function AdminCreateUserForm() {
     <Card>
       <CardHeader>
         <CardTitle>Create user</CardTitle>
-        <CardDescription>Add a new account directly to the database.</CardDescription>
+        <CardDescription>Add any account. Eatery admins and eatery staff belong to one eatery, chosen here, and can never be moved to another.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-5">
@@ -87,15 +94,32 @@ export function AdminCreateUserForm() {
                 id="new-user-role"
                 value={form.role}
                 onChange={(event) => setForm((current) => ({ ...current, role: event.target.value as (typeof USER_ROLES)[number] }))}
-                className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm capitalize"
+                className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
                 {USER_ROLES.map((role) => (
-                  <option key={role} value={role} className="capitalize">
-                    {role}
+                  <option key={role} value={role}>
+                    {ROLE_LABELS[role]}
                   </option>
                 ))}
               </select>
             </div>
+            {isEateryRole(form.role) ? (
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="new-user-eatery">Eatery</Label>
+                <select
+                  id="new-user-eatery"
+                  value={form.eateryId}
+                  onChange={(event) => setForm((current) => ({ ...current, eateryId: event.target.value }))}
+                  className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  required
+                >
+                  <option value="">Choose an eatery</option>
+                  {eateries.map((eatery) => (
+                    <option key={eatery.id} value={eatery.id}>{eatery.name}</option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
           </div>
 
           {status ? (
