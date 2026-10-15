@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 /** The eatery admin's daily meal limit: 0 pauses participation, the owner's ceiling is the maximum. */
 export function EateryLimitForm({ current, ceiling }: { current: number; ceiling: number }) {
   const [value, setValue] = useState(String(current));
+  // The limit as last saved, so the Pause button follows changes without a reload.
+  const [saved, setSaved] = useState(current);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -30,6 +32,7 @@ export function EateryLimitForm({ current, ceiling }: { current: number; ceiling
       return;
     }
     setValue(String(limit));
+    setSaved(limit);
     setResult({ ok: true, text: payload?.message ?? "Saved." });
   }
 
@@ -54,7 +57,7 @@ export function EateryLimitForm({ current, ceiling }: { current: number; ceiling
           />
         </div>
         <Button type="submit" disabled={pending || !valid}>{pending ? "Saving…" : "Save limit"}</Button>
-        {current > 0 ? (
+        {saved > 0 ? (
           <Button type="button" variant="outline" disabled={pending} onClick={() => void save(0)}>Pause meals</Button>
         ) : null}
       </div>

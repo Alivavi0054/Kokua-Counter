@@ -98,6 +98,17 @@ test.describe("eatery admin", () => {
     expect(problems).toEqual([]);
   });
 
+  test("the Pause button appears as soon as a limit above 0 is saved, with no reload", async ({ page }) => {
+    await page.route("**/api/eatery/settings", (route) => route.fulfill({ json: { message: "Daily limit saved." } }));
+    await signInAndWait(page, "eatery");
+    await page.getByLabel("Meals per day").fill("0");
+    await page.getByRole("button", { name: "Save limit" }).click();
+    await expect(page.getByRole("button", { name: "Pause meals" })).toHaveCount(0);
+    await page.getByLabel("Meals per day").fill("7");
+    await page.getByRole("button", { name: "Save limit" }).click();
+    await expect(page.getByRole("button", { name: "Pause meals" })).toBeVisible();
+  });
+
   test("manages staff logins for their eatery only", async ({ page }, testInfo) => {
     await signInAndWait(page, "eatery");
     await page.getByRole("navigation", { name: "Eatery sections" }).getByRole("link", { name: "Staff logins" }).click();
