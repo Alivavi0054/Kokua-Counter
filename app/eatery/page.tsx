@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { TableShell } from "@/components/ui/table-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { EATERY_ROLES } from "@/lib/auth/roles";
-import { getEatery, getEateryOverview, listEaterySettlements } from "@/lib/eatery";
+import { getAgreementStatus, getEatery, getEateryOverview, listEaterySettlements } from "@/lib/eatery";
 import { getStripe } from "@/lib/stripe/client";
 import { getPayoutStatus, type ConnectStripe, type PayoutStatus } from "@/lib/stripe/connect";
 import { formatUsdFromCents } from "@/lib/utils";
@@ -95,7 +95,12 @@ export default async function EateryPage() {
   }
 
   // Eatery admin: this eatery's numbers, settings, payouts and settlement history.
-  const [status, settlements] = await Promise.all([payoutStatus(eatery.stripe_connect_account_id), listEaterySettlements(eatery.id, 25)]);
+  const [status, settlements, [agreement]] = await Promise.all([
+    payoutStatus(eatery.stripe_connect_account_id),
+    listEaterySettlements(eatery.id, 25),
+    getAgreementStatus(eatery.id),
+  ]);
+  const agreed = agreement?.accepted === true;
   const usd = formatUsdFromCents;
   const owed = (overview?.unsettled_meal_cents ?? 0) + (overview?.unsettled_tip_cents ?? 0);
   const paid = (overview?.paid_meal_cents ?? 0) + (overview?.paid_tip_cents ?? 0);
@@ -103,6 +108,18 @@ export default async function EateryPage() {
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="Eatery admin" title={eatery.name} description="Your eatery only: meals accepted, staff tips earned, payouts and settings." />
+      {!agreed ? (
+        <Card className="border-warning/60 bg-warning/5" role="region" aria-label="Eatery agreement required">
+          <CardHeader>
+            <CardTitle>Read and accept the eatery agreement</CardTitle>
+            <CardDescription>
+              Before you set up payouts, please read and accept the eatery agreement. It includes this: tip amounts transferred by Kōkua Counter are the
+              property of your eatery&apos;s service staff and must be distributed to them. Until it is accepted, staff tips are held for your eatery, not lost.
+            </CardDescription>
+          </CardHeader>
+          <CardContent><Button asChild><Link href="/eatery/agreement">Read and accept the agreement</Link></Button></CardContent>
+        </Card>
+      ) : null}
       {paused ? <Alert variant="warning">Kōkua Counter meals are paused at your eatery. Raise the daily limit below to accept passes again.</Alert> : null}
 
       <section aria-label="Meals and money" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -132,7 +149,13 @@ export default async function EateryPage() {
             </div>
             <CardDescription>{payoutCopy[status]}</CardDescription>
           </CardHeader>
-          <CardContent><ConnectPayoutsButton readiness={readinessFor[status]} /></CardContent>
+          <CardContent>
+            {agreed ? (
+              <ConnectPayoutsButton readiness={readinessFor[status]} />
+            ) : (
+              <p className="text-sm text-muted-foreground">Accept the eatery agreement above to set up payouts.</p>
+            )}
+          </CardContent>
         </Card>
       </div>
 

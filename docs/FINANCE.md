@@ -83,6 +83,10 @@ Drawn tips are paid by an admin settlement, like meals, but always as a **separa
   the next settlement and never touches the meal settlement, and the other way round. Tips still settle when there are
   no new meals.
 
+### The eatery agreement
+
+Staff tips are only transferred to an eatery once its **eatery admin** (never a scanner staff login) has accepted the current eatery agreement. The text is in `lib/eatery-agreement.ts` (public copy at `/eatery-terms`). Acceptances are stored per eatery and per version, append-only, with who accepted and when. Until then drawn tips stay queued, nothing is lost, and meals are paid as usual. Changing the agreement means a new version in a migration, and every eatery then has to accept again before tip transfers resume.
+
 ### Tip pool runway
 
 Admin → Finance shows **runway = tip pool balance ÷ (recent redemptions per day × current tip per meal)** over the

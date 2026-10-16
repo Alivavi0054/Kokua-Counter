@@ -16,6 +16,7 @@ const errorMessages = {
   eatery_not_found: "This eatery could not be found.",
   payouts_not_connected: "This eatery has not connected a payout account yet.",
   nothing_to_settle: "There is nothing to settle for this eatery right now.",
+  agreement_not_accepted: "Staff tips are waiting: this eatery's admin has not accepted the eatery agreement yet.",
 } as const;
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -66,10 +67,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     amount_cents: paidCents(meals),
     staff_tip_settlement_id: "settlementId" in tips ? tips.settlementId : null,
     staff_tip_cents: paidCents(tips),
+    // Drawn tips stay queued (nothing is lost) until the eatery admin accepts the agreement.
+    staff_tips_waiting_for_agreement: tips.status === "not_settleable" && tips.errorCode === "agreement_not_accepted",
   };
 
   if (meals.status === "not_settleable" && tips.status === "not_settleable") {
-    return NextResponse.json({ error: errorMessages[meals.errorCode] }, { status: 409 });
+    // Prefer the tip reason when tips are the blocked part, so the admin sees why money is waiting.
+    const reason = tips.errorCode === "agreement_not_accepted" ? tips.errorCode : meals.errorCode;
+    return NextResponse.json({ error: errorMessages[reason] }, { status: 409 });
   }
   const unconfirmed = [meals, tips].filter((result) => result.status === "needs_reconciliation");
   if (unconfirmed.length > 0) {

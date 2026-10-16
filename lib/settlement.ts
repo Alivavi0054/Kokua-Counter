@@ -7,7 +7,7 @@ export type CreatedSettlement = {
 
 export type CreateSettlementOutcome =
   | CreatedSettlement
-  | { ok: false; error_code: "eatery_not_found" | "payouts_not_connected" | "nothing_to_settle" };
+  | { ok: false; error_code: "eatery_not_found" | "payouts_not_connected" | "nothing_to_settle" | "agreement_not_accepted" };
 
 export type SettlementDeps = {
   createSettlement: (eateryId: string) => Promise<CreateSettlementOutcome>;
@@ -39,7 +39,7 @@ export type SettleEateryResult =
   | { status: "paid"; settlementId: string; amountCents: number }
   | {
       status: "not_settleable";
-      errorCode: "eatery_not_found" | "payouts_not_connected" | "nothing_to_settle";
+      errorCode: "eatery_not_found" | "payouts_not_connected" | "nothing_to_settle" | "agreement_not_accepted";
     }
   /** Stripe rejected the transfer; the settlement was marked failed and redemptions released. */
   | { status: "transfer_failed"; settlementId: string }

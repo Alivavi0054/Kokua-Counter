@@ -155,7 +155,7 @@ export async function proxy(request: NextRequest) {
       ? profile.role
       : null;
     // Inside /eatery, staff logins management is for the eatery admin only.
-    const adminOnlyEateryPage = path.startsWith("/eatery/staff") && role !== "eatery_admin";
+    const adminOnlyEateryPage = (path.startsWith("/eatery/staff") || path.startsWith("/eatery/agreement")) && role !== "eatery_admin";
     if (role && area && (roleArea(role) !== area || adminOnlyEateryPage)) {
       return addSecurityHeaders(NextResponse.redirect(new URL(roleHome(role), request.url)));
     }

@@ -8,6 +8,7 @@ const pages = [
   ["school-register", "/school/register"],
   ["privacy", "/privacy"],
   ["terms", "/terms"],
+  ["eatery-terms", "/eatery-terms"],
 ] as const;
 
 for (const [name, path] of pages) {

@@ -17,6 +17,7 @@ export function SettleEateryButton({ eateryId, isConnected }: { eateryId: string
         error?: string;
         amount_cents?: number;
         staff_tip_cents?: number;
+        staff_tips_waiting_for_agreement?: boolean;
       };
       if (!response.ok) {
         setIsError(true);
@@ -27,7 +28,8 @@ export function SettleEateryButton({ eateryId, isConnected }: { eateryId: string
       const tips = payload.staff_tip_cents ?? 0;
       setMessage(
         `Paid out ${formatUsdFromCents(payload.amount_cents ?? 0)} for meals` +
-          (tips > 0 ? ` and ${formatUsdFromCents(tips)} in staff tips (separate transfer).` : "."),
+          (tips > 0 ? ` and ${formatUsdFromCents(tips)} in staff tips (separate transfer).` : ".") +
+          (payload.staff_tips_waiting_for_agreement ? " Staff tips are waiting for this eatery to accept the agreement." : ""),
       );
     });
   }

@@ -23,6 +23,7 @@ export type AdminAction =
   | "eatery.staff_activated"
   | "eatery.staff_deactivated"
   | "eatery.daily_limit_changed"
+  | "eatery.agreement_accepted"
   | "eatery.meal_ceiling_changed"
   | "staff_tip_settlement.paid"
   | "staff_tip_settlement.failed"

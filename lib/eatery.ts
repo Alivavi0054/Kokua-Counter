@@ -145,3 +145,25 @@ export async function setEateryMealCeiling(eateryId: string, ceiling: number): P
   if (error) throw error;
   return result(asObject(data));
 }
+
+export type AgreementStatus = {
+  eatery_id: string;
+  accepted: boolean;
+  accepted_version: number | null;
+  accepted_by_name: string | null;
+  accepted_at: string | null;
+};
+
+/** Whether eateries have accepted the current agreement: one eatery, or all of them. */
+export async function getAgreementStatus(eateryId: string | null): Promise<AgreementStatus[]> {
+  const { data, error } = await createAdminClient().rpc("eatery_agreement_status", { p_eatery_id: eateryId });
+  if (error) throw error;
+  return (data ?? []) as AgreementStatus[];
+}
+
+/** The eatery admin accepts the current agreement for their own eatery. */
+export async function acceptEateryAgreement(actorId: string, version: number): Promise<EateryActionResult> {
+  const { data, error } = await createAdminClient().rpc("accept_eatery_agreement", { p_actor: actorId, p_version: version });
+  if (error) throw error;
+  return result(asObject(data));
+}

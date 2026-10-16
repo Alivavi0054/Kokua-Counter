@@ -212,6 +212,8 @@ describe("staff tip draw on redemption", () => {
 describe("staff tip settlement", () => {
   beforeEach(async () => {
     await db.query("UPDATE public.eateries SET stripe_connect_account_id = 'acct_test_1'");
+    // The eatery admin has accepted the eatery agreement (required before tips are transferred).
+    await db.query("SELECT public.accept_eatery_agreement('10000000-0000-4000-8000-000000000003', 1)");
   });
 
   it("is separate from the meal settlement: meals pay meal value only, tips pay drawn tips only", async () => {

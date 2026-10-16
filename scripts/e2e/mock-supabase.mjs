@@ -28,6 +28,9 @@ const overviewRow = (e, meals) => ({
   last_redeemed_at: "2026-10-14T20:00:00Z",
 });
 
+// Eatery agreement state: Kai's has not accepted yet (so the blocking card shows); Aloha has.
+const agreement = { [EATERY_IDS.kais]: null, [EATERY_IDS.aloha]: { by: "Aloha Admin", at: "2026-10-03T10:00:00Z" } };
+
 // One in-memory student pass, so the browser tests can request a pass and then "redeem" it.
 const qr = { id: null, expiresAt: null, status: "active", redeemedAt: null };
 
@@ -80,6 +83,7 @@ export function startMock(port) {
       }
       if (url.pathname === "/__mock/reset") {
         Object.assign(qr, { id: null, expiresAt: null, status: "active", redeemedAt: null });
+        agreement[EATERY_IDS.kais] = null;
         return send(200, { ok: true });
       }
       if (url.pathname === "/auth/v1/user") {
@@ -124,6 +128,19 @@ export function startMock(port) {
           return send(200, ok ? { ok: true } : { ok: false, error_code: "not_found" });
         }
         if (fn === "set_eatery_meal_ceiling") return send(200, { ok: true });
+        if (fn === "eatery_agreement_status") {
+          const args = JSON.parse(body || "{}");
+          const all = Object.entries(agreement).map(([id, a]) => ({ eatery_id: id, accepted: Boolean(a), accepted_version: a ? 1 : null, accepted_by_name: a?.by ?? null, accepted_at: a?.at ?? null }));
+          return send(200, args.p_eatery_id ? all.filter((r) => r.eatery_id === args.p_eatery_id) : all);
+        }
+        if (fn === "accept_eatery_agreement") {
+          const args = JSON.parse(body || "{}");
+          const actor = byId[args.p_actor];
+          if (!actor || actor.role !== "eatery_admin" || !actor.active) return send(200, { ok: false, error_code: "forbidden" });
+          if (args.p_version !== 1) return send(200, { ok: false, error_code: "stale_version", current_version: 1 });
+          agreement[actor.eatery] = { by: actor.name, at: new Date().toISOString() };
+          return send(200, { ok: true, version: 1, eatery_id: actor.eatery });
+        }
         if (fn === "current_staff_tip_setting") return send(200, [{ rate_bps: 1500, min_cents: 100 }]);
         if (fn === "get_tip_pool_balance") return send(200, 4200);
         if (fn === "staff_tip_runway") {

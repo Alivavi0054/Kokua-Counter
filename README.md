@@ -49,6 +49,10 @@ Each donation carries a **5% operational fee added on top** (a $8.00 donation is
 
 Every eatery account belongs to exactly one eatery (`users.eatery_id`); the database refuses to move an account to another eatery. Eatery admin actions run through database functions that take the eatery from the acting account itself, so a request can never reach another eatery, create an admin or create another eatery admin (tested in `tests/db/eatery-roles.test.ts` and the permission matrix).
 
+## Legal review needed before live money
+
+The staff tip wording (the tip pool, the donate page text, the receipt, and the eatery agreement in `lib/eatery-agreement.ts`) and the Hawaiʻi tip versus service-charge treatment have **not had legal review**. The agreement says tip amounts transferred by Kōkua Counter are the property of the eatery's service staff and must be distributed to them. This project is in Stripe test mode. Have the wording reviewed before any live money moves.
+
 ## Staff tips
 
 Donors can add an **optional tip for eatery staff** (nothing is pre-selected). The tip goes to a separate staff tip pool, never the meal pool, and the operational fee is never charged on it: an $8.00 donation with a $2.00 tip is charged $10.40. Each redeemed meal draws a staff tip from that pool (by default 15% of the meal value, minimum $1.00, adjustable by admins). If the pool holds less than a full tip, the remainder is paid and marked partial; an empty pool never blocks a meal. Tips are paid to the eatery as a separate Stripe transfer flagged as a staff tip. See "Staff tips" in [docs/FINANCE.md](docs/FINANCE.md).

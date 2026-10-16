@@ -8,6 +8,7 @@ const items = [
   { href: "/eatery", label: "Overview" },
   { href: "/eatery/scan", label: "Scan" },
   { href: "/eatery/staff", label: "Staff logins" },
+  { href: "/eatery/agreement", label: "Agreement" },
 ];
 
 /** Section links for eatery admins. Staff accounts only ever see the counter and the scanner. */

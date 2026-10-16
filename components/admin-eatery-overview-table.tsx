@@ -8,7 +8,13 @@ import type { EateryOverviewRow, sumOverview } from "@/lib/eatery";
 import type { PayoutStatus } from "@/lib/stripe/connect";
 import { formatUsdFromCents } from "@/lib/utils";
 
-export type AdminEateryRow = EateryOverviewRow & { address?: string; contact_email?: string; payout_status: PayoutStatus };
+export type AdminEateryRow = EateryOverviewRow & {
+  address?: string;
+  contact_email?: string;
+  payout_status: PayoutStatus;
+  /** Has the eatery admin accepted the current eatery agreement (needed before staff tips are sent)? */
+  agreement_accepted?: boolean;
+};
 
 /**
  * Owner admin: every eatery's meals, staff tips and payouts, with a total row. With `actions`, also
@@ -36,6 +42,7 @@ export function AdminEateryOverviewTable({
           <th className="px-4 py-3 text-right font-medium">Owed</th>
           <th className="px-4 py-3 text-right font-medium">Paid out</th>
           <th className="px-4 py-3 font-medium">Payouts</th>
+          <th className="px-4 py-3 font-medium">Agreement</th>
           <th className="px-4 py-3 text-right font-medium">{actions ? "Daily limit / ceiling" : "Daily limit"}</th>
           {actions ? <th className="px-4 py-3 text-right font-medium">Action</th> : null}
         </tr>
@@ -61,6 +68,9 @@ export function AdminEateryOverviewTable({
             <td className="px-4 py-3 text-right tabular-nums">{usd(row.unsettled_meal_cents + row.unsettled_tip_cents)}</td>
             <td className="px-4 py-3 text-right tabular-nums">{usd(row.paid_meal_cents + row.paid_tip_cents)}</td>
             <td className="px-4 py-3"><PayoutStatusBadge status={row.payout_status} /></td>
+            <td className="px-4 py-3">
+              <Badge variant={row.agreement_accepted ? "success" : "warning"} className="whitespace-nowrap">{row.agreement_accepted ? "Accepted" : "Not accepted"}</Badge>
+            </td>
             <td className="px-4 py-3 text-right tabular-nums">
               {row.daily_meal_limit === 0 ? <Badge variant="warning">Paused</Badge> : row.daily_meal_limit}
               {actions ? (
@@ -92,7 +102,7 @@ export function AdminEateryOverviewTable({
           <td className="px-4 py-3 text-right tabular-nums">{usd(totals.staff_tips_total_cents)}</td>
           <td className="px-4 py-3 text-right tabular-nums">{usd(totals.unsettled_meal_cents + totals.unsettled_tip_cents)}</td>
           <td className="px-4 py-3 text-right tabular-nums">{usd(totals.paid_meal_cents + totals.paid_tip_cents)}</td>
-          <td className="px-4 py-3" colSpan={actions ? 3 : 2} />
+          <td className="px-4 py-3" colSpan={actions ? 4 : 3} />
         </tr>
       </tfoot>
     </TableShell>

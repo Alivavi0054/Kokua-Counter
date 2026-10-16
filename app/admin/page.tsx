@@ -7,7 +7,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { RefundContributionButton } from "@/components/admin-refund-button";
 import { AdminEateryOverviewTable } from "@/components/admin-eatery-overview-table";
-import { getEateryOverview, sumOverview } from "@/lib/eatery";
+import { getAgreementStatus, getEateryOverview, sumOverview } from "@/lib/eatery";
 import { payoutStatuses } from "@/lib/eatery-payouts";
 import { requireRole } from "@/lib/auth/guards";
 import { formatUsdFromCents } from "@/lib/utils";
@@ -68,13 +68,15 @@ export default async function AdminPage() {
 
   const recentContributions = recentContributionsResult.data ?? [];
 
-  const [eateryOverview, eateryAccounts] = await Promise.all([
+  const [eateryOverview, eateryAccounts, agreements] = await Promise.all([
     getEateryOverview(null),
     admin.from("eateries").select("id, stripe_connect_account_id"),
+    getAgreementStatus(null),
   ]);
+  const agreed = new Map(agreements.map((row) => [row.eatery_id, row.accepted]));
   if (eateryAccounts.error) throw new Error("Could not load eateries.");
   const statuses = await payoutStatuses((eateryAccounts.data ?? []).map((row) => ({ id: row.id, accountId: row.stripe_connect_account_id })));
-  const eateryRows = eateryOverview.map((row) => ({ ...row, payout_status: statuses.get(row.eatery_id) ?? ("unknown" as const) }));
+  const eateryRows = eateryOverview.map((row) => ({ ...row, payout_status: statuses.get(row.eatery_id) ?? ("unknown" as const), agreement_accepted: agreed.get(row.eatery_id) ?? false }));
 
   const contributions = contributionsResult.data ?? [];
   const grossCents = contributions.reduce((total, item) => total + item.amount_cents, 0);

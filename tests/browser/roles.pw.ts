@@ -43,6 +43,18 @@ test.describe("student", () => {
   });
 });
 
+// The mock's agreement state: Kai's starts unaccepted. Reset it so every test starts the same way.
+test.beforeEach(async ({ request }) => {
+  await request.post(`${MOCK}/__mock/reset`);
+});
+
+async function acceptAgreement(page: import("@playwright/test").Page) {
+  await page.getByRole("link", { name: "Read and accept the agreement" }).click();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Accept the eatery agreement" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/eatery");
+}
+
 test.describe("eatery", () => {
   test("sees today's counter, payouts status and can open the scanner", async ({ page }, testInfo) => {
     const problems = watchForErrors(page);
@@ -72,6 +84,7 @@ test.describe("eatery", () => {
   test("payout setup failures are explained without developer jargon", async ({ page }) => {
     await page.route("**/api/eatery/connect/onboard", (route) => route.fulfill({ status: 403, json: { error: "Payout setup is not available yet." } }));
     await signInAndWait(page, "eatery");
+    await acceptAgreement(page);
     await page.getByRole("button", { name: "Set up payouts" }).click();
     await expect(alertBox(page)).toContainText("contact the program team");
     await expect(alertBox(page)).not.toContainText("npm run");
@@ -124,6 +137,57 @@ test.describe("eatery admin", () => {
     await expect(page.getByText("Staff login created.")).toBeVisible();
     await expectAccessible(page, "eatery-staff", testInfo);
     await snapshot(page, "eatery-staff", testInfo);
+  });
+});
+
+test.describe("eatery agreement", () => {
+  test("the eatery admin sees a blocking card, and payouts stay hidden until the agreement is accepted", async ({ page }, testInfo) => {
+    await signInAndWait(page, "eatery");
+    const card = page.getByRole("region", { name: "Eatery agreement required" });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("property of your eatery's service staff and must be distributed to them");
+    await expect(page.getByRole("button", { name: "Set up payouts" })).toHaveCount(0);
+    await expect(page.getByText("Accept the eatery agreement above to set up payouts.")).toBeVisible();
+    await expectAccessible(page, "eatery-agreement-required", testInfo);
+    await snapshot(page, "eatery-agreement-required", testInfo);
+  });
+
+  test("the agreement states that tips belong to service staff, and Accept needs a tick", async ({ page }, testInfo) => {
+    await signInAndWait(page, "eatery");
+    await page.getByRole("link", { name: "Read and accept the agreement" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Eatery agreement");
+    await expect(page.getByText("Tip amounts transferred by Kōkua Counter are the property of the eatery's service staff and must be distributed to them")).toBeVisible();
+    await expect(page.getByText("not retained by the business")).toBeVisible();
+    const accept = page.getByRole("button", { name: "Accept the eatery agreement" });
+    await expect(accept).toBeDisabled();
+    await expectAccessible(page, "eatery-agreement", testInfo);
+    await snapshot(page, "eatery-agreement", testInfo);
+    await page.getByRole("checkbox").check();
+    await expect(accept).toBeEnabled();
+    await accept.click();
+    await expect(page).toHaveURL((url) => url.pathname === "/eatery");
+    await expect(page.getByRole("region", { name: "Eatery agreement required" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Set up payouts" })).toBeVisible();
+    await page.goto("/eatery/agreement");
+    await expect(page.getByText(/Accepted by Kai's Poi Shack/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Accept the eatery agreement" })).toHaveCount(0);
+  });
+
+  test("eatery staff never see the card, and cannot open or accept the agreement", async ({ page }) => {
+    await signInAndWait(page, "staff");
+    await expect(page.getByText("Eatery agreement required")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /agreement/i })).toHaveCount(0);
+    await page.goto("/eatery/agreement");
+    await expect(page).toHaveURL((url) => url.pathname === "/eatery");
+    await expect(page.getByRole("button", { name: "Accept the eatery agreement" })).toHaveCount(0);
+  });
+
+  test("the owner admin sees which eateries have accepted", async ({ page }) => {
+    await signInAndWait(page, "admin");
+    await page.goto("/admin/eateries");
+    const table = page.getByRole("table");
+    await expect(table.getByRole("row", { name: /Kai's Poi Shack/ })).toContainText("Not accepted");
+    await expect(table.getByRole("row", { name: /Aloha Plate Lunch/ })).toContainText("Accepted");
   });
 });
 

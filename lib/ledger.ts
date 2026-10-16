@@ -216,7 +216,7 @@ export async function getTipPoolBalanceCents(): Promise<number> {
 
 export type CreateSettlementResult =
   | { ok: true; settlement_id: string; amount_cents: number; stripe_connect_account_id: string }
-  | { ok: false; error_code: "eatery_not_found" | "payouts_not_connected" | "nothing_to_settle" };
+  | { ok: false; error_code: "eatery_not_found" | "payouts_not_connected" | "nothing_to_settle" | "agreement_not_accepted" };
 
 export async function createSettlement(eateryId: string): Promise<CreateSettlementResult> {
   const { data, error } = await createAdminClient().rpc("create_settlement", {
@@ -234,7 +234,7 @@ export async function createSettlement(eateryId: string): Promise<CreateSettleme
   }
   return {
     ok: false,
-    error_code: payload.error_code as "eatery_not_found" | "payouts_not_connected" | "nothing_to_settle",
+    error_code: payload.error_code as "eatery_not_found" | "payouts_not_connected" | "nothing_to_settle" | "agreement_not_accepted",
   };
 }
 
@@ -255,7 +255,7 @@ export async function createStaffTipSettlement(eateryId: string): Promise<Create
   }
   return {
     ok: false,
-    error_code: payload.error_code as "eatery_not_found" | "payouts_not_connected" | "nothing_to_settle",
+    error_code: payload.error_code as "eatery_not_found" | "payouts_not_connected" | "nothing_to_settle" | "agreement_not_accepted",
   };
 }
 

@@ -3,6 +3,7 @@ import { requireApiRole } from "@/lib/auth/guards";
 import { getAppUrl } from "@/lib/env";
 import { describeError } from "@/lib/errors";
 import { getStripe } from "@/lib/stripe/client";
+import { getAgreementStatus } from "@/lib/eatery";
 import { createOnboardingLink, createRecipientAccount, isPlatformNotReadyError, type ConnectStripe } from "@/lib/stripe/connect";
 import { rateLimit } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -32,6 +33,12 @@ export async function POST() {
 
   if (error || !eatery) {
     return NextResponse.json({ error: "Could not find your eatery account." }, { status: 404 });
+  }
+
+  // The eatery agreement comes first: payouts (and the staff tips that ride on them) are set up after it.
+  const [agreement] = await getAgreementStatus(auth.user.eateryId).catch(() => []);
+  if (!agreement?.accepted) {
+    return NextResponse.json({ error: "Please read and accept the eatery agreement first.", code: "agreement_required" }, { status: 403 });
   }
 
   const stripe = getStripe() as unknown as ConnectStripe;

@@ -764,6 +764,13 @@ export type Database = {
           last_redeemed_at: string | null;
         }>;
       };
+      current_eatery_agreement_version: { Args: Record<PropertyKey, never>; Returns: number };
+      eatery_agreement_accepted: { Args: { p_eatery_id: string }; Returns: boolean };
+      accept_eatery_agreement: { Args: { p_actor: string; p_version: number }; Returns: Json };
+      eatery_agreement_status: {
+        Args: { p_eatery_id?: string | null };
+        Returns: Array<{ eatery_id: string; accepted: boolean; accepted_version: number | null; accepted_by_name: string | null; accepted_at: string | null }>;
+      };
       staff_tip_runway: {
         Args: { p_meal_value_cents: number; p_window_days?: number; p_now?: string };
         Returns: Json;

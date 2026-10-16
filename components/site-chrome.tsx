@@ -135,6 +135,7 @@ export function SiteFooter() {
           <ul className="space-y-1.5 text-muted-foreground">
             <li><Link href="/privacy" className="underline-offset-4 hover:text-primary hover:underline">Privacy</Link></li>
             <li><Link href="/terms" className="underline-offset-4 hover:text-primary hover:underline">Terms</Link></li>
+            <li><Link href="/eatery-terms" className="underline-offset-4 hover:text-primary hover:underline">Eatery terms</Link></li>
           </ul>
         </nav>
       </div>

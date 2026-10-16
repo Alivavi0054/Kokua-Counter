@@ -57,7 +57,7 @@ async function login(email, password = "pw", next) {
 const path = (loc) => (loc ? new URL(loc, BASE).pathname + new URL(loc, BASE).search : null);
 
 // ---- 1. anonymous access
-for (const p of ["/student", "/student/history", "/eatery", "/eatery/scan", "/admin", "/admin/users"]) {
+for (const p of ["/student", "/student/history", "/eatery", "/eatery/scan", "/eatery/agreement", "/admin", "/admin/users"]) {
   const r = await req(p);
   check(`anon GET ${p} redirects to login`, r.status === 307 && path(r.location).startsWith("/auth/login"), `${r.status} ${r.location}`);
 }
@@ -101,6 +101,8 @@ const pages = [
   ["/eatery/scan", ["eatery_admin", "eatery"]],
   // Staff logins page: eatery admins only. Staff are sent back to their counter.
   ["/eatery/staff", ["eatery_admin"]],
+  // Agreement: accepted by the eatery admin, never by a scanner staff account.
+  ["/eatery/agreement", ["eatery_admin"]],
   ...["/student", "/student/history", "/student/meal"].map((p) => [p, ["student"]]),
 ];
 for (const [role, cookie] of Object.entries(roles)) {
@@ -137,6 +139,7 @@ const apiCases = [
   ["POST", "/api/eatery/staff", "eatery_admin"],
   ["PATCH", `/api/eatery/staff/${accounts["staff@example.com"].id}`, "eatery_admin"],
   ["PATCH", "/api/eatery/settings", "eatery_admin"],
+  ["POST", "/api/eatery/agreement", "eatery_admin"],
   ["PATCH", `/api/admin/eateries/${EATERY_IDS.kais}`, "admin"],
 ];
 for (const [method, p, owner, options] of apiCases) {
@@ -185,6 +188,13 @@ await scope("staff cannot create staff logins", "POST", "/api/eatery/staff", sta
 await scope("staff cannot change staff logins", "PATCH", `/api/eatery/staff/${ownStaff}`, { is_active: false }, 403, roles.eatery);
 await scope("staff cannot change the daily limit", "PATCH", "/api/eatery/settings", { daily_meal_limit: 5 }, 403, roles.eatery);
 await scope("staff cannot open payout setup", "POST", "/api/eatery/connect/onboard", {}, 403, roles.eatery);
+await scope("staff cannot accept the eatery agreement", "POST", "/api/eatery/agreement", { version: 1 }, 403, roles.eatery);
+await scope("owner admin cannot accept it for an eatery", "POST", "/api/eatery/agreement", { version: 1 }, 403, roles.admin);
+await scope("student cannot accept it", "POST", "/api/eatery/agreement", { version: 1 }, 403, roles.student);
+await scope("eatery admin cannot accept for another eatery (eatery_id in body)", "POST", "/api/eatery/agreement", { version: 1, eatery_id: EATERY_IDS.aloha }, 400);
+await scope("eatery admin cannot accept a version that is not current", "POST", "/api/eatery/agreement", { version: 2 }, 409);
+await scope("payout setup is refused until the agreement is accepted", "POST", "/api/eatery/connect/onboard", {}, 403);
+await scope("eatery admin accepts the agreement for their own eatery", "POST", "/api/eatery/agreement", { version: 1 }, 200);
 await scope("owner admin can disable any eatery's staff", "PATCH", `/api/admin/users/${otherStaff}`, { is_active: false }, 200, roles.admin);
 await scope("owner admin sets an eatery's ceiling", "PATCH", `/api/admin/eateries/${EATERY_IDS.aloha}`, { meal_limit_ceiling: 50 }, 200, roles.admin);
 await scope("owner admin must name an eatery for an eatery account", "POST", "/api/admin/users", { email: "x@example.com", password: "a-long-password", role: "eatery", displayName: "No Eatery" }, 400, roles.admin);
