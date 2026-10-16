@@ -56,6 +56,12 @@ async function login(email, password = "pw", next) {
 
 const path = (loc) => (loc ? new URL(loc, BASE).pathname + new URL(loc, BASE).search : null);
 
+// ---- 0. public pages whose names start like a private area must stay public
+{
+  const r = await req("/eatery-terms");
+  check("anon GET /eatery-terms is public (not caught by the /eatery guard)", r.status === 200, `${r.status} ${r.location ?? ""}`);
+}
+
 // ---- 1. anonymous access
 for (const p of ["/student", "/student/history", "/eatery", "/eatery/scan", "/eatery/agreement", "/admin", "/admin/users"]) {
   const r = await req(p);

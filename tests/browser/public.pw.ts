@@ -16,6 +16,8 @@ for (const [name, path] of pages) {
     const problems = watchForErrors(page);
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
+    // A public page must stay on its own URL (not be redirected to sign-in).
+    expect(new URL(page.url()).pathname).toBe(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     await expect(page.getByRole("banner")).toBeVisible();
     await expect(page.getByRole("contentinfo")).toBeVisible();

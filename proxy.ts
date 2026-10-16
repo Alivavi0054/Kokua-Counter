@@ -124,10 +124,9 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const needsAuth =
-    path.startsWith("/student") ||
-    path.startsWith("/eatery") ||
-    path.startsWith("/admin");
+  // Whole path segments only: "/eatery-terms" is a public page, "/eatery" and "/eatery/..." are private.
+  const inArea = (base: string) => path === base || path.startsWith(`${base}/`);
+  const needsAuth = inArea("/student") || inArea("/eatery") || inArea("/admin");
 
   if (needsAuth && !user) {
     const url = request.nextUrl.clone();
@@ -138,13 +137,7 @@ export async function proxy(request: NextRequest) {
 
   // Fast, correct-status role routing. The role layouts still enforce access (defense in
   // depth); this just makes a wrong-role visit an instant 307 instead of a streamed redirect.
-  const area = path.startsWith("/admin")
-    ? "admin"
-    : path.startsWith("/eatery")
-      ? "eatery"
-      : path.startsWith("/student")
-        ? "student"
-        : null;
+  const area = inArea("/admin") ? "admin" : inArea("/eatery") ? "eatery" : inArea("/student") ? "student" : null;
   if (user && (area || path === "/auth/login") && request.method === "GET") {
     const { data: profile } = await supabase
       .from("users")
@@ -155,7 +148,7 @@ export async function proxy(request: NextRequest) {
       ? profile.role
       : null;
     // Inside /eatery, staff logins management is for the eatery admin only.
-    const adminOnlyEateryPage = (path.startsWith("/eatery/staff") || path.startsWith("/eatery/agreement")) && role !== "eatery_admin";
+    const adminOnlyEateryPage = (inArea("/eatery/staff") || inArea("/eatery/agreement")) && role !== "eatery_admin";
     if (role && area && (roleArea(role) !== area || adminOnlyEateryPage)) {
       return addSecurityHeaders(NextResponse.redirect(new URL(roleHome(role), request.url)));
     }
