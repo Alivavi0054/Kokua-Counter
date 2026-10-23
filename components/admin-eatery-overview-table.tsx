@@ -32,7 +32,7 @@ export function AdminEateryOverviewTable({
   const usd = formatUsdFromCents;
   return (
     <TableShell minWidth={actions ? "64rem" : "56rem"}>
-      <thead className="bg-muted/70 text-muted-foreground">
+      <thead>
         <tr>
           <th className="px-4 py-3 font-medium">Eatery</th>
           <th className="px-4 py-3 text-right font-medium">Today</th>

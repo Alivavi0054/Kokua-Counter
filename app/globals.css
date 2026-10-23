@@ -31,48 +31,63 @@
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
 
+  /* Brand colours for illustration and highlights. Text on these uses foreground or white as noted. */
+  --color-ocean: hsl(var(--ocean));
+  --color-sky: hsl(var(--sky));
+  --color-sun: hsl(var(--sun));
+  --color-plum: hsl(var(--plum));
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 16px);
 
-  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 
-  --shadow-soft: 0 1px 2px hsl(150 30% 12% / 0.05), 0 4px 14px hsl(150 30% 12% / 0.06);
-  --shadow-lift: 0 2px 4px hsl(150 30% 12% / 0.06), 0 12px 32px hsl(150 30% 12% / 0.1);
+  --shadow-soft: 0 1px 2px hsl(215 40% 20% / 0.05), 0 4px 16px hsl(215 40% 20% / 0.06);
+  --shadow-lift: 0 2px 6px hsl(215 40% 20% / 0.06), 0 16px 40px hsl(215 40% 20% / 0.12);
+  --shadow-glow: 0 10px 30px -8px hsl(192 85% 29% / 0.45);
+  --shadow-glow-accent: 0 10px 30px -8px hsl(4 74% 48% / 0.45);
 }
 
 @layer base {
   :root {
-    --background: 48 38% 97%;
-    --foreground: 150 18% 13%;
+    --background: 204 45% 98%;
+    --foreground: 222 47% 13%;
     --card: 0 0% 100%;
-    --card-foreground: 150 18% 13%;
+    --card-foreground: 222 47% 13%;
     --popover: 0 0% 100%;
-    --popover-foreground: 150 18% 13%;
-    --primary: 153 40% 17%;
-    --primary-foreground: 48 38% 97%;
-    --secondary: 140 20% 91%;
-    --secondary-foreground: 153 40% 17%;
-    --muted: 48 24% 93%;
-    --muted-foreground: 30 5% 34%;
-    --accent: 12 60% 42%;
+    --popover-foreground: 222 47% 13%;
+    /* Lagoon teal. White text on it is 5.7:1. */
+    --primary: 192 85% 29%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 190 70% 94%;
+    --secondary-foreground: 194 80% 22%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 19% 35%;
+    /* Hibiscus coral, for the main call to action. Use as a fill with white text, not as text on a tint. */
+    --accent: 4 74% 48%;
     --accent-foreground: 0 0% 100%;
-    --destructive: 0 68% 40%;
+    --destructive: 0 72% 42%;
     --destructive-foreground: 0 0% 100%;
-    --success: 150 55% 24%;
+    --success: 152 76% 26%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 92% 26%;
+    --warning: 28 90% 32%;
     --warning-foreground: 0 0% 100%;
-    --info: 186 55% 28%;
+    --info: 221 83% 45%;
     --info-foreground: 0 0% 100%;
-    --border: 48 17% 85%;
-    --input: 45 14% 78%;
-    --ring: 186 55% 32%;
-    --radius: 0.625rem;
-    --coral: hsl(var(--accent));
-    --sand: hsl(var(--secondary));
+    --border: 214 32% 90%;
+    --input: 214 25% 80%;
+    --ring: 192 85% 35%;
+    --radius: 0.75rem;
+
+    --ocean: 205 80% 16%;
+    --sky: 199 89% 48%;
+    --sun: 44 96% 62%;
+    --plum: 280 60% 45%;
   }
 
   * {
@@ -94,25 +109,26 @@
 
   h1, h2, h3 {
     text-wrap: balance;
+    letter-spacing: -0.02em;
   }
 
   main {
-    animation: page-enter 220ms ease-out both;
+    animation: page-enter 240ms ease-out both;
   }
 
   ::selection {
-    background-color: hsl(var(--secondary));
-    color: hsl(var(--primary));
+    background-color: hsl(var(--sun) / 0.6);
+    color: hsl(var(--foreground));
   }
 
   :focus-visible {
     outline: 3px solid hsl(var(--ring));
     outline-offset: 3px;
-    border-radius: 4px;
+    border-radius: 6px;
   }
 
   @keyframes page-enter {
-    from { opacity: 0; transform: translateY(5px); }
+    from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: translateY(0); }
   }
 
@@ -124,4 +140,31 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* Deep ocean backdrop used by the hero, footer and feature bands. White text on it is above 9:1. */
+@utility bg-ocean-gradient {
+  background-color: hsl(205 80% 16%);
+  background-image:
+    radial-gradient(60rem 30rem at 85% -10%, hsl(192 85% 32% / 0.85), transparent 60%),
+    radial-gradient(40rem 24rem at -10% 110%, hsl(222 70% 28% / 0.9), transparent 60%),
+    linear-gradient(160deg, hsl(205 80% 18%), hsl(200 85% 20%));
+}
+
+/* Warm sunset band for calls to action. Dark text sits on it. */
+@utility bg-sunset-gradient {
+  background-image: linear-gradient(120deg, hsl(44 96% 70%), hsl(28 95% 72%) 55%, hsl(6 90% 80%));
+}
+
+/* Light lagoon wash for page tops and soft panels. */
+@utility bg-lagoon-wash {
+  background-image:
+    radial-gradient(40rem 20rem at 100% 0%, hsl(190 80% 90% / 0.9), transparent 70%),
+    radial-gradient(30rem 18rem at 0% 0%, hsl(44 96% 88% / 0.7), transparent 70%);
+}
+
+/* A faint dotted texture, used sparingly behind illustrations. */
+@utility bg-dots {
+  background-image: radial-gradient(hsl(var(--foreground) / 0.08) 1px, transparent 1px);
+  background-size: 18px 18px;
 }

@@ -44,7 +44,7 @@ export function SettleEateryButton({ eateryId, isConnected }: { eateryId: string
         {pending ? "Settling…" : "Settle payouts"}
       </Button>
       {message ? (
-        <p className={isError ? "text-xs text-red-700" : "text-xs text-green-700"}>{message}</p>
+        <p className={isError ? "text-xs text-destructive" : "text-xs text-success"}>{message}</p>
       ) : null}
     </div>
   );

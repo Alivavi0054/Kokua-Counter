@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Lock, UtensilsCrossed } from "lucide-react";
 import { FeeBreakdown } from "@/components/fee-breakdown";
 import { calculateFeeBreakdown } from "@/lib/fees";
 import {
@@ -10,7 +11,7 @@ import {
   PRESET_DONATION_CENTS,
   PRESET_TIP_CENTS,
 } from "@/lib/public-constants";
-import { formatUsdFromCents, mealsFromCents } from "@/lib/utils";
+import { cn, formatUsdFromCents, mealsFromCents } from "@/lib/utils";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,158 +91,221 @@ export function DonateForm({ feeRateBps: initialFeeRateBps }: { feeRateBps: numb
     }
   }
 
+  const meals = amountIsValid ? mealsFromCents(amountCents) : 0;
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Fund meal credits</CardTitle>
+    <Card className="overflow-hidden">
+      <CardHeader className="border-b bg-lagoon-wash">
+        <CardTitle className="text-xl">Fund meal credits</CardTitle>
         <CardDescription>
           Each {formatUsdFromCents(MEAL_VALUE_CENTS)} you donate adds one meal to a shared
           pool used at participating eateries. Donations are anonymous by default.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} className="space-y-6">
-          <fieldset className="space-y-3">
-            <legend className="text-sm font-medium">Amount</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <CardContent className="pt-6">
+        <form onSubmit={onSubmit} className="space-y-8">
+          <fieldset className="space-y-4">
+            <legend className="flex items-center gap-2.5 text-base font-bold">
+              <StepNumber n={1} />
+              Choose an amount
+            </legend>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {PRESET_DONATION_CENTS.map((cents) => (
-                <Button
+                <button
                   key={cents}
                   type="button"
-                  variant={preset === cents ? "default" : "outline"}
+                  className={tileClass(preset === cents)}
                   aria-pressed={preset === cents}
                   onClick={() => setPreset(cents)}
                 >
-                  <span className="grid gap-1">
-                    <span>{formatUsdFromCents(cents)}</span>
-                    <span className="text-xs font-normal">{mealsFromCents(cents)} meal{mealsFromCents(cents) === 1 ? "" : "s"}</span>
-                  </span>
-                </Button>
+                  <span className="font-display text-xl font-extrabold">{formatUsdFromCents(cents)}</span>
+                  <span className="text-xs font-medium opacity-85">{mealsFromCents(cents)} meal{mealsFromCents(cents) === 1 ? "" : "s"}</span>
+                </button>
               ))}
-              <Button
+              <button
                 type="button"
-                variant={preset === "custom" ? "default" : "outline"}
+                className={tileClass(preset === "custom")}
                 aria-pressed={preset === "custom"}
                 onClick={() => setPreset("custom")}
               >
-                Custom
-              </Button>
+                <span className="font-display text-base font-bold">Custom</span>
+              </button>
             </div>
             {preset === "custom" ? (
               <div className="space-y-2">
                 <Label htmlFor="custom-amount">Amount in dollars</Label>
-                <Input
-                  id="custom-amount"
-                  type="number"
-                  inputMode="decimal"
-                  min={8}
-                  max={MAX_DONATION_CENTS / 100}
-                  step="1"
-                  aria-invalid={!amountIsValid}
-                  aria-describedby="amount-help"
-                  value={customDollars}
-                  onChange={(event) => setCustomDollars(event.target.value)}
-                />
+                <div className="relative max-w-xs">
+                  <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center font-semibold text-muted-foreground" aria-hidden="true">$</span>
+                  <Input
+                    id="custom-amount"
+                    type="number"
+                    inputMode="decimal"
+                    min={8}
+                    max={MAX_DONATION_CENTS / 100}
+                    step="1"
+                    className="pl-8"
+                    aria-invalid={!amountIsValid}
+                    aria-describedby="amount-help"
+                    value={customDollars}
+                    onChange={(event) => setCustomDollars(event.target.value)}
+                  />
+                </div>
               </div>
             ) : null}
-            <p id="amount-help" className="text-sm text-muted-foreground" role={amountIsValid ? undefined : "status"}>
-              {amountIsValid
-                ? `${mealsFromCents(amountCents)} meal${mealsFromCents(amountCents) === 1 ? "" : "s"}`
-                : `Enter an amount from ${formatUsdFromCents(MEAL_VALUE_CENTS)} to ${formatUsdFromCents(MAX_DONATION_CENTS)} in whole dollars.`}
+            <p
+              id="amount-help"
+              className={amountIsValid ? "flex flex-wrap items-center gap-2 text-sm font-medium text-secondary-foreground" : "text-sm font-medium text-destructive"}
+              role={amountIsValid ? undefined : "status"}
+            >
+              {amountIsValid ? (
+                <>
+                  <span className="flex" aria-hidden="true">
+                    {Array.from({ length: Math.min(meals, 10) }, (_, index) => (
+                      <span key={index} className="-ml-1 flex size-6 items-center justify-center rounded-full border-2 border-card bg-secondary text-primary first:ml-0">
+                        <UtensilsCrossed className="size-3" />
+                      </span>
+                    ))}
+                  </span>
+                  {`${meals} meal${meals === 1 ? "" : "s"}`} for students
+                </>
+              ) : (
+                `Enter an amount from ${formatUsdFromCents(MEAL_VALUE_CENTS)} to ${formatUsdFromCents(MAX_DONATION_CENTS)} in whole dollars.`
+              )}
             </p>
           </fieldset>
 
-          <fieldset className="space-y-3" aria-describedby="tip-help">
-            <legend className="text-sm font-medium">Tip for eatery staff (optional)</legend>
-            <p id="tip-help" className="text-sm text-muted-foreground">
+          <fieldset className="space-y-4" aria-describedby="tip-help">
+            <legend className="flex items-center gap-2.5 text-base font-bold">
+              <StepNumber n={2} />
+              Tip for eatery staff (optional)
+            </legend>
+            <p id="tip-help" className="text-sm leading-relaxed text-muted-foreground">
               A cashier rings up each meal and a cook makes the plate. A tip goes to a separate staff tip pool and is paid to
               service staff at participating eateries. No fee is taken from it. Leaving this blank is completely fine.
             </p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {PRESET_TIP_CENTS.map((cents) => (
-                <Button
+                <button
                   key={cents}
                   type="button"
-                  variant={tipChoice === cents ? "default" : "outline"}
+                  className={tileClass(tipChoice === cents, "success")}
                   aria-pressed={tipChoice === cents}
                   aria-label={`Tip ${formatUsdFromCents(cents)}`}
                   onClick={() => setTipChoice(tipChoice === cents ? null : cents)}
                 >
-                  {formatUsdFromCents(cents)}
-                </Button>
+                  <span className="font-display text-lg font-bold">{formatUsdFromCents(cents)}</span>
+                </button>
               ))}
-              <Button
+              <button
                 type="button"
-                variant={tipChoice === "custom" ? "default" : "outline"}
+                className={tileClass(tipChoice === "custom", "success")}
                 aria-pressed={tipChoice === "custom"}
                 aria-label="Custom tip"
                 onClick={() => setTipChoice(tipChoice === "custom" ? null : "custom")}
               >
-                Custom
-              </Button>
+                <span className="font-display text-base font-bold">Custom</span>
+              </button>
             </div>
             {tipChoice === "custom" ? (
               <div className="space-y-2">
                 <Label htmlFor="custom-tip">Tip in dollars</Label>
-                <Input
-                  id="custom-tip"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={MAX_TIP_CENTS / 100}
-                  step="1"
-                  aria-invalid={!tipIsValid}
-                  aria-describedby="custom-tip-help"
-                  value={customTipDollars}
-                  onChange={(event) => setCustomTipDollars(event.target.value)}
-                />
-                <p id="custom-tip-help" className="text-sm text-muted-foreground" role={tipIsValid ? undefined : "status"}>
+                <div className="relative max-w-xs">
+                  <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center font-semibold text-muted-foreground" aria-hidden="true">$</span>
+                  <Input
+                    id="custom-tip"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={MAX_TIP_CENTS / 100}
+                    step="1"
+                    className="pl-8"
+                    aria-invalid={!tipIsValid}
+                    aria-describedby="custom-tip-help"
+                    value={customTipDollars}
+                    onChange={(event) => setCustomTipDollars(event.target.value)}
+                  />
+                </div>
+                <p id="custom-tip-help" className={tipIsValid ? "text-sm text-muted-foreground" : "text-sm font-medium text-destructive"} role={tipIsValid ? undefined : "status"}>
                   {tipIsValid ? "Whole dollars." : `Enter a tip from $0 to ${formatUsdFromCents(MAX_TIP_CENTS)} in whole dollars, or choose another option.`}
                 </p>
               </div>
             ) : null}
           </fieldset>
 
-          {breakdown ? (
-            <FeeBreakdown
-              donationCents={breakdown.principalCents}
-              feeCents={breakdown.operationalFeeCents}
-              feeRateBps={breakdown.feeRateBps}
-              tipCents={breakdown.tipCents}
-              totalCents={breakdown.totalChargedCents}
-            />
-          ) : null}
+          <section className="space-y-4" aria-labelledby="review-heading">
+            <h3 id="review-heading" className="flex items-center gap-2.5 text-base font-bold">
+              <StepNumber n={3} />
+              Review and pay
+            </h3>
+            {breakdown ? (
+              <FeeBreakdown
+                donationCents={breakdown.principalCents}
+                feeCents={breakdown.operationalFeeCents}
+                feeRateBps={breakdown.feeRateBps}
+                tipCents={breakdown.tipCents}
+                totalCents={breakdown.totalChargedCents}
+              />
+            ) : null}
 
-          <div className="space-y-2">
-            <Label htmlFor="donor-email">Email for Stripe receipt (optional)</Label>
-            <Input
-              id="donor-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </div>
+            <div className="space-y-2">
+              <Label htmlFor="donor-email">Email for Stripe receipt (optional)</Label>
+              <Input
+                id="donor-email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </div>
 
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4 accent-[hsl(var(--primary))]"
-              checked={isAnonymous}
-              onChange={(event) => setIsAnonymous(event.target.checked)}
-            />
-            Keep this donation anonymous
-          </label>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-muted/50 p-3.5 text-sm transition-colors hover:bg-muted">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-[hsl(var(--primary))]"
+                checked={isAnonymous}
+                onChange={(event) => setIsAnonymous(event.target.checked)}
+              />
+              <span>
+                <span className="font-semibold">Keep this donation anonymous</span>
+                <span className="block text-xs text-muted-foreground">Your name is never shown to students or eateries.</span>
+              </span>
+            </label>
+          </section>
 
           {error ? (
             <Alert variant="destructive">{error}</Alert>
           ) : null}
 
-          <Button type="submit" size="lg" variant="accent" className="w-full" disabled={pending || !breakdown}>
-            {pending ? "Redirecting to checkout…" : breakdown ? `Pay ${formatUsdFromCents(breakdown.totalChargedCents)}` : "Continue to checkout"}
-          </Button>
+          <div className="space-y-2">
+            <Button type="submit" size="lg" variant="accent" className="h-14 w-full text-base" disabled={pending || !breakdown}>
+              <Lock aria-hidden="true" />
+              {pending ? "Redirecting to checkout…" : breakdown ? `Pay ${formatUsdFromCents(breakdown.totalChargedCents)}` : "Continue to checkout"}
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">You’ll finish on Stripe’s secure checkout page.</p>
+          </div>
         </form>
       </CardContent>
     </Card>
+  );
+}
+
+function StepNumber({ n }: { n: number }) {
+  return (
+    <span className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground" aria-hidden="true">
+      {n}
+    </span>
+  );
+}
+
+/** Amount and tip choices: big, tappable tiles that fill with colour when picked. */
+function tileClass(selected: boolean, tone: "primary" | "success" = "primary") {
+  return cn(
+    "flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-3 py-2.5 transition-all active:scale-[0.98]",
+    selected
+      ? tone === "primary"
+        ? "border-primary bg-primary text-primary-foreground shadow-glow"
+        : "border-success bg-success text-success-foreground"
+      : "border-border bg-card text-foreground hover:-translate-y-px hover:border-primary/50 hover:bg-secondary/50",
   );
 }

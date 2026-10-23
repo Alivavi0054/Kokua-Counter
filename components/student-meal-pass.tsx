@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
+import { Check, Clock, MapPin, QrCode, RefreshCw, ShieldCheck } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,8 @@ export function StudentMealPass() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [requested, setRequested] = useState(false);
+  // Replacing an active pass cancels it, which uses up one of the day's passes: ask before doing it.
+  const [confirmReplace, setConfirmReplace] = useState(false);
 
   function persistPass(nextToken: string, nextQrId: string, nextExpiresAt: string) {
     if (typeof window === "undefined") return;
@@ -75,6 +78,7 @@ export function StudentMealPass() {
   }
 
   async function replacePass() {
+    setConfirmReplace(false);
     if (!qrId || status !== "active") {
       clearPersistedPass();
       setToken(null);
@@ -203,9 +207,9 @@ export function StudentMealPass() {
   if (loading) {
     return (
       <Card>
-        <CardContent className="flex flex-col items-center gap-4 py-14 text-center" role="status">
-          <span className="size-9 animate-spin rounded-full border-4 border-secondary border-t-primary" aria-hidden="true" />
-          <p className="text-muted-foreground">Preparing your meal pass…</p>
+        <CardContent className="flex flex-col items-center gap-4 py-16 text-center" role="status">
+          <span className="size-10 animate-spin rounded-full border-4 border-secondary border-t-primary" aria-hidden="true" />
+          <p className="font-medium text-muted-foreground">Preparing your meal pass…</p>
         </CardContent>
       </Card>
     );
@@ -213,11 +217,37 @@ export function StudentMealPass() {
 
   if (!requested && !error) {
     return (
-      <Card>
-        <CardHeader><CardTitle>Get your meal pass</CardTitle></CardHeader>
-        <CardContent className="space-y-5">
+      <Card className="overflow-hidden">
+        <div className="relative bg-ocean-gradient px-6 py-8 text-white sm:px-8">
+          <span className="absolute inset-0 bg-dots opacity-25" aria-hidden="true" />
+          <div className="relative flex items-center gap-4">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-sun text-foreground shadow-lg" aria-hidden="true">
+              <QrCode className="size-7" />
+            </span>
+            <div>
+              <CardTitle className="text-2xl text-white">Get your meal pass</CardTitle>
+              <p className="mt-1 text-sm text-white/85">One meal, on the community.</p>
+            </div>
+          </div>
+        </div>
+        <CardContent className="space-y-6 pt-6">
           <p className="text-muted-foreground">Create a single-use QR pass to show at a participating eatery. It stays valid for a short time, so request it when you are ready to order.</p>
-          <Button size="lg" className="w-full sm:w-auto" onClick={() => void createPass()}>Get meal pass</Button>
+          <ul className="grid gap-3 sm:grid-cols-3">
+            {[
+              { icon: Clock, text: `Valid for ${QR_TTL_MINUTES} minutes` },
+              { icon: ShieldCheck, text: "Your name stays private" },
+              { icon: MapPin, text: "Any participating eatery" },
+            ].map((hint) => (
+              <li key={hint.text} className="flex items-center gap-2.5 rounded-xl bg-secondary/70 px-3 py-2.5 text-sm font-medium text-secondary-foreground">
+                <hint.icon className="size-4 shrink-0" aria-hidden="true" />
+                {hint.text}
+              </li>
+            ))}
+          </ul>
+          <Button size="lg" variant="accent" className="h-14 w-full text-base" onClick={() => void createPass()}>
+            <QrCode aria-hidden="true" />
+            Get meal pass
+          </Button>
         </CardContent>
       </Card>
     );
@@ -225,18 +255,18 @@ export function StudentMealPass() {
 
   if (status === "redeemed") {
     return (
-      <Card>
-        <CardHeader>
-          <Badge variant="success" className="w-fit">Redeemed</Badge>
-          <CardTitle>Enjoy your meal!</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p>Your meal was accepted at {eateryName ?? "a participating eatery"}.</p>
-          {redeemedAt ? <p className="text-sm text-muted-foreground">{new Date(redeemedAt).toLocaleString()}</p> : null}
-          <div className="flex flex-wrap gap-3">
-            <Button onClick={() => void replacePass()}>Get a new pass</Button>
-            <Button variant="outline" asChild><Link href="/student/history">View history</Link></Button>
-          </div>
+      <Card className="overflow-hidden">
+        <div className="bg-linear-to-br from-success to-primary px-6 py-10 text-center text-white">
+          <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-white text-success shadow-lg" aria-hidden="true">
+            <Check className="size-9" strokeWidth={3} />
+          </span>
+          <CardTitle className="mt-4 text-3xl text-white">Enjoy your meal!</CardTitle>
+          <p className="mt-1 text-white/90">Your meal was accepted at {eateryName ?? "a participating eatery"}.</p>
+          {redeemedAt ? <p className="mt-1 text-sm text-white/80">{new Date(redeemedAt).toLocaleString("en-US", { timeZone: "Pacific/Honolulu" })}</p> : null}
+        </div>
+        <CardContent className="flex flex-wrap justify-center gap-3 pt-6">
+          <Button onClick={() => void replacePass()}><QrCode aria-hidden="true" />Get a new pass</Button>
+          <Button variant="outline" asChild><Link href="/student/history">View history</Link></Button>
         </CardContent>
       </Card>
     );
@@ -257,41 +287,71 @@ export function StudentMealPass() {
   if (status !== "active" || !token || !expiresAt) {
     return (
       <Card>
-        <CardHeader>
-          <Badge variant="outline" className="w-fit">Ended</Badge>
-          <CardTitle>Meal pass ended</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p>This pass is no longer active. You can request another one when eligible.</p>
-          <Button onClick={() => void replacePass()}>Get a new pass</Button>
+        <CardContent className="space-y-4 py-10 text-center">
+          <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground" aria-hidden="true">
+            <Clock className="size-7" />
+          </span>
+          <Badge variant="outline" className="mx-auto w-fit">Ended</Badge>
+          <CardTitle className="text-2xl">Meal pass ended</CardTitle>
+          <p className="text-muted-foreground">This pass is no longer active. You can request another one when eligible.</p>
+          <Button onClick={() => void replacePass()}><QrCode aria-hidden="true" />Get a new pass</Button>
         </CardContent>
       </Card>
     );
   }
 
+  const fraction = Math.min(remainingSeconds / (QR_TTL_MINUTES * 60), 1);
+  const runningLow = remainingSeconds <= 5 * 60;
+  const ringColor = runningLow ? "hsl(var(--accent))" : "hsl(var(--primary))";
+
   return (
-    <Card className="mx-auto max-w-md">
-      <CardHeader className="text-center">
-        <CardTitle>Show this pass at the counter</CardTitle>
-        <p className="text-sm text-muted-foreground">One meal · single use</p>
-      </CardHeader>
-      <CardContent className="space-y-5 text-center">
-        <div className="mx-auto w-full max-w-[304px] rounded-xl border bg-white p-3 shadow-soft">
+    <Card className="mx-auto max-w-md overflow-hidden shadow-lift">
+      <div className="relative bg-ocean-gradient px-6 pb-10 pt-6 text-center text-white">
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
+          <span className="size-1.5 animate-pulse rounded-full bg-sun" aria-hidden="true" />
+          Active · One meal · single use
+        </p>
+        <CardTitle className="mt-3 text-2xl text-white">Show this pass at the counter</CardTitle>
+      </div>
+      <CardContent className="relative -mt-6 space-y-5 text-center">
+        <div className="mx-auto w-full max-w-[304px] rounded-2xl border-4 border-card bg-white p-3 shadow-lift">
           <QRCodeSVG title="Single-use meal pass QR code" value={token} size={280} level="Q" className="mx-auto h-auto w-full max-w-[280px]" />
         </div>
-        <div
-          className="mx-auto grid size-28 place-items-center rounded-full p-2"
-          style={{ background: `conic-gradient(var(--coral) ${Math.min(remainingSeconds / (QR_TTL_MINUTES * 60), 1) * 360}deg, var(--sand) 0deg)` }}
-          role="timer"
-          aria-label={`Pass expires in ${countdown}`}
-        >
-          <div className="grid size-full place-items-center rounded-full bg-background font-mono text-2xl font-semibold" aria-live="polite">
-            {countdown}
+        <div className="relative flex items-center" aria-hidden="true">
+          <span className="absolute -left-9 size-6 rounded-full bg-background" />
+          <span className="w-full border-t-2 border-dashed" />
+          <span className="absolute -right-9 size-6 rounded-full bg-background" />
+        </div>
+        <div className="flex items-center justify-center gap-5">
+          <div
+            className="grid size-24 shrink-0 place-items-center rounded-full p-1.5"
+            style={{ background: `conic-gradient(${ringColor} ${fraction * 360}deg, hsl(var(--muted)) 0deg)` }}
+            role="timer"
+            aria-label={`Pass expires in ${countdown}`}
+          >
+            <div className="grid size-full place-items-center rounded-full bg-card font-mono text-xl font-bold tabular-nums" aria-live="polite">
+              {countdown}
+            </div>
+          </div>
+          <div className="text-left">
+            <p className="font-semibold">Pass expires at {expiresAtHawaii} Hawaiʻi time.</p>
+            <p className={runningLow ? "mt-1 text-sm font-medium text-destructive" : "mt-1 text-sm text-muted-foreground"}>
+              {runningLow ? "Running low. Head to the counter soon." : "Ask the eatery team to scan this code."}
+            </p>
           </div>
         </div>
-        <p className="font-medium">Pass expires at {expiresAtHawaii} Hawaiʻi time.</p>
-        <p className="text-sm text-muted-foreground">Ask the eatery team to scan this code. Your active pass is saved for this browser session.</p>
-        <Button variant="outline" onClick={() => void replacePass()}>Get a new pass</Button>
+        <p className="rounded-xl bg-muted/70 px-3 py-2 text-xs text-muted-foreground">Your active pass is saved for this browser session. Turn up your screen brightness if the scanner has trouble reading it.</p>
+        {confirmReplace ? (
+          <div className="space-y-3 rounded-2xl border border-warning/40 bg-warning/8 p-4 text-left" role="group" aria-label="Confirm new pass">
+            <p className="text-sm font-medium">Replace this pass? Your current pass stops working right away and counts toward today&apos;s pass limit.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="accent" onClick={() => void replacePass()}>Yes, get a new pass</Button>
+              <Button size="sm" variant="outline" onClick={() => setConfirmReplace(false)}>Keep this pass</Button>
+            </div>
+          </div>
+        ) : (
+          <Button variant="ghost" size="sm" onClick={() => setConfirmReplace(true)}><RefreshCw aria-hidden="true" />Get a new pass</Button>
+        )}
       </CardContent>
     </Card>
   );

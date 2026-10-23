@@ -27,7 +27,7 @@ export default async function EateryStaffPage() {
       <PageHeader eyebrow="Eatery admin" title="Staff logins" description="Staff logins scan meal passes at your counter. Disable a login as soon as someone leaves." />
       <EateryStaffForm />
       <TableShell minWidth="32rem">
-        <thead className="bg-muted/70 text-muted-foreground">
+        <thead>
           <tr>
             <th className="px-4 py-3 font-medium">Name</th>
             <th className="px-4 py-3 font-medium">Role</th>
@@ -38,7 +38,14 @@ export default async function EateryStaffPage() {
         <tbody className="divide-y">
           {accounts.map((account) => (
             <tr key={account.id}>
-              <td className="px-4 py-3 font-medium text-foreground">{account.display_name}</td>
+              <td className="px-4 py-3">
+                <span className="flex items-center gap-3">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground" aria-hidden="true">
+                    {account.display_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}
+                  </span>
+                  <span className="font-semibold text-foreground">{account.display_name}</span>
+                </span>
+              </td>
               <td className="px-4 py-3"><Badge variant={account.role === "eatery_admin" ? "default" : "secondary"}>{isUserRole(account.role) ? ROLE_LABELS[account.role] : account.role}</Badge></td>
               <td className="px-4 py-3"><Badge variant={account.is_active ? "success" : "outline"}>{account.is_active ? "Active" : "Disabled"}</Badge></td>
               <td className="px-4 py-3 text-right">

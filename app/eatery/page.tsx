@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Banknote, CalendarDays, Clock, FilePenLine, HandCoins, ScanLine, Trophy, UtensilsCrossed, Gauge, Wallet } from "lucide-react";
 import { ConnectPayoutsButton } from "@/components/connect-payouts-button";
 import { EateryLimitForm } from "@/components/eatery-limit-form";
 import { EmptyState } from "@/components/empty-state";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, SectionHeading } from "@/components/page-header";
+import { StatCard } from "@/components/stat-card";
 import { PayoutStatusBadge } from "@/components/payout-status-badge";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -50,18 +52,6 @@ async function payoutStatus(accountId: string | null): Promise<PayoutStatus> {
   }
 }
 
-function Metric({ label, value, detail }: { label: string; value: string; detail?: string }) {
-  return (
-    <Card>
-      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle></CardHeader>
-      <CardContent>
-        <p className="font-serif text-3xl font-semibold tabular-nums text-primary">{value}</p>
-        {detail ? <p className="mt-1 text-xs text-muted-foreground">{detail}</p> : null}
-      </CardContent>
-    </Card>
-  );
-}
-
 export default async function EateryPage() {
   const user = await requireRole(EATERY_ROLES);
   const eatery = user.eateryId ? await getEatery(user.eateryId) : null;
@@ -84,12 +74,18 @@ export default async function EateryPage() {
       <div className="mx-auto max-w-2xl space-y-8">
         <PageHeader eyebrow="Eatery counter" title={eatery.name} />
         {paused ? <Alert variant="warning">Kōkua Counter meals are paused here today. Students&apos; passes still work at other eateries.</Alert> : null}
-        <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
-          <Metric label="Meals accepted today" value={String(overview?.meals_today ?? 0)} />
-          <Button asChild size="lg" variant="accent" className="h-auto min-h-24 px-10 text-lg">
-            <Link href="/eatery/scan">Scan meal pass</Link>
-          </Button>
-        </div>
+        <Link
+          href="/eatery/scan"
+          className="group relative flex flex-col items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-br from-accent to-[hsl(18_88%_45%)] px-6 py-12 text-center text-white shadow-glow-accent transition-transform hover:-translate-y-0.5 active:scale-[0.99]"
+        >
+          <span className="absolute inset-0 bg-dots opacity-20" aria-hidden="true" />
+          <span className="relative flex size-20 items-center justify-center rounded-3xl bg-white/20 ring-4 ring-white/30" aria-hidden="true">
+            <ScanLine className="size-10" />
+          </span>
+          <span className="relative font-display text-3xl font-extrabold">Scan meal pass</span>
+          <span className="relative text-sm font-medium text-white/90">Tap to open the camera</span>
+        </Link>
+        <StatCard label="Meals accepted today" value={String(overview?.meals_today ?? 0)} icon={UtensilsCrossed} tone="palm" size="lg" />
       </div>
     );
   }
@@ -107,36 +103,42 @@ export default async function EateryPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="Eatery admin" title={eatery.name} description="Your eatery only: meals accepted, staff tips earned, payouts and settings." />
+      <PageHeader
+        eyebrow="Eatery admin"
+        title={eatery.name}
+        description="Your eatery only: meals accepted, staff tips earned, payouts and settings."
+        actions={<Button asChild size="lg" variant="accent"><Link href="/eatery/scan"><ScanLine aria-hidden="true" />Scan meal pass</Link></Button>}
+      />
       {!agreed ? (
-        <Card className="border-warning/60 bg-warning/5" role="region" aria-label="Eatery agreement required">
-          <CardHeader>
-            <CardTitle>Read and accept the eatery agreement</CardTitle>
-            <CardDescription>
+        <section className="flex flex-col gap-5 rounded-3xl border border-sun bg-sun/15 p-6 sm:flex-row sm:items-center" role="region" aria-label="Eatery agreement required">
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-sun text-foreground" aria-hidden="true">
+            <FilePenLine className="size-7" />
+          </span>
+          <div className="flex-1 space-y-1.5">
+            <h2 className="font-display text-lg font-bold">Read and accept the eatery agreement</h2>
+            <p className="text-sm leading-relaxed text-foreground/80">
               Before you set up payouts, please read and accept the eatery agreement. It includes this: tip amounts transferred by Kōkua Counter are the
               property of your eatery&apos;s service staff and must be distributed to them. Until it is accepted, staff tips are held for your eatery, not lost.
-            </CardDescription>
-          </CardHeader>
-          <CardContent><Button asChild><Link href="/eatery/agreement">Read and accept the agreement</Link></Button></CardContent>
-        </Card>
+            </p>
+          </div>
+          <Button asChild className="shrink-0"><Link href="/eatery/agreement">Read and accept the agreement</Link></Button>
+        </section>
       ) : null}
       {paused ? <Alert variant="warning">Kōkua Counter meals are paused at your eatery. Raise the daily limit below to accept passes again.</Alert> : null}
 
       <section aria-label="Meals and money" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Metric label="Meals accepted today" value={String(overview?.meals_today ?? 0)} detail={paused ? "Paused" : `Daily limit ${eatery.daily_meal_limit}`} />
-        <Metric label="Meals in the last 30 days" value={String(overview?.meals_30d ?? 0)} />
-        <Metric label="Meals all time" value={String(overview?.meals_total ?? 0)} detail={`${usd(overview?.meal_value_total_cents ?? 0)} in meal value`} />
-        <Metric label="Staff tips earned" value={usd(overview?.staff_tips_total_cents ?? 0)} detail="For your service staff, from the staff tip pool" />
-        <Metric label="Owed, not yet paid" value={usd(owed)} detail={`${usd(overview?.unsettled_meal_cents ?? 0)} meals + ${usd(overview?.unsettled_tip_cents ?? 0)} tips${(overview?.in_progress_cents ?? 0) > 0 ? ` · ${usd(overview?.in_progress_cents ?? 0)} on its way` : ""}`} />
-        <Metric label="Paid out" value={usd(paid)} detail={`${usd(overview?.paid_meal_cents ?? 0)} meals + ${usd(overview?.paid_tip_cents ?? 0)} tips`} />
+        <StatCard label="Meals accepted today" value={String(overview?.meals_today ?? 0)} detail={paused ? "Paused" : `Daily limit ${eatery.daily_meal_limit}`} icon={UtensilsCrossed} tone="palm" />
+        <StatCard label="Meals in the last 30 days" value={String(overview?.meals_30d ?? 0)} icon={CalendarDays} tone="lagoon" />
+        <StatCard label="Meals all time" value={String(overview?.meals_total ?? 0)} detail={`${usd(overview?.meal_value_total_cents ?? 0)} in meal value`} icon={Trophy} tone="plum" />
+        <StatCard label="Staff tips earned" value={usd(overview?.staff_tips_total_cents ?? 0)} detail="For your service staff, from the staff tip pool" icon={HandCoins} tone="sun" />
+        <StatCard label="Owed, not yet paid" value={usd(owed)} detail={`${usd(overview?.unsettled_meal_cents ?? 0)} meals + ${usd(overview?.unsettled_tip_cents ?? 0)} tips${(overview?.in_progress_cents ?? 0) > 0 ? ` · ${usd(overview?.in_progress_cents ?? 0)} on its way` : ""}`} icon={Clock} tone="coral" />
+        <StatCard label="Paid out" value={usd(paid)} detail={`${usd(overview?.paid_meal_cents ?? 0)} meals + ${usd(overview?.paid_tip_cents ?? 0)} tips`} icon={Banknote} tone="sky" />
       </section>
-
-      <Button asChild size="lg" variant="accent"><Link href="/eatery/scan">Scan meal pass</Link></Button>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Daily meal limit</CardTitle>
+            <CardTitle className="flex items-center gap-2.5"><Gauge className="size-5 text-primary" aria-hidden="true" />Daily meal limit</CardTitle>
             <CardDescription>How many Kōkua Counter meals your counter accepts each day (Hawaiʻi time).</CardDescription>
           </CardHeader>
           <CardContent><EateryLimitForm current={eatery.daily_meal_limit} ceiling={eatery.meal_limit_ceiling} /></CardContent>
@@ -144,7 +146,7 @@ export default async function EateryPage() {
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Payouts</CardTitle>
+              <CardTitle className="flex items-center gap-2.5"><Wallet className="size-5 text-primary" aria-hidden="true" />Payouts</CardTitle>
               <PayoutStatusBadge status={status} />
             </div>
             <CardDescription>{payoutCopy[status]}</CardDescription>
@@ -159,13 +161,13 @@ export default async function EateryPage() {
         </Card>
       </div>
 
-      <section className="space-y-3" aria-labelledby="settlements">
-        <h2 id="settlements" className="font-serif text-2xl font-semibold text-primary">Settlement history</h2>
+      <section className="space-y-4" aria-labelledby="settlements">
+        <SectionHeading id="settlements" title="Settlement history" description="Times and dates are in Hawaiʻi time." />
         {settlements.length === 0 ? (
-          <EmptyState title="No payouts yet">Payouts appear here once the program team settles your meals and staff tips.</EmptyState>
+          <EmptyState title="No payouts yet" icon={Banknote}>Payouts appear here once the program team settles your meals and staff tips.</EmptyState>
         ) : (
           <TableShell minWidth="36rem">
-            <thead className="bg-muted/70 text-muted-foreground">
+            <thead>
               <tr>
                 <th className="px-4 py-3 font-medium">Date</th>
                 <th className="px-4 py-3 font-medium">Type</th>

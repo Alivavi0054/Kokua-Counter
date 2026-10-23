@@ -40,7 +40,7 @@ export function UserActiveToggle({
       <Button size="sm" variant={active ? "outline" : "default"} disabled={pending} onClick={toggle}>
         {pending ? "Saving…" : active ? "Deactivate" : "Activate"}
       </Button>
-      {error ? <p className="text-xs text-red-700">{error}</p> : null}
+      {error ? <p className="text-xs text-destructive">{error}</p> : null}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { UserPlus } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -63,7 +64,7 @@ export function EateryStaffForm() {
             </div>
           </div>
           {result ? <Alert variant={result.ok ? "success" : "destructive"}>{result.text}</Alert> : null}
-          <Button type="submit" disabled={pending}>{pending ? "Creating…" : "Create staff login"}</Button>
+          <Button type="submit" disabled={pending}><UserPlus aria-hidden="true" />{pending ? "Creating…" : "Create staff login"}</Button>
         </form>
       </CardContent>
     </Card>

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const initialForm = {
@@ -131,20 +132,18 @@ export function AdminOrganizationForm() {
             </div>
             <div className="space-y-2 md:col-span-2">
               <Label htmlFor="org-notes">Notes</Label>
-              <textarea
+              <Textarea
                 id="org-notes"
                 value={form.notes}
                 onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))}
-                className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-28"
                 placeholder="Useful context for program onboarding"
               />
             </div>
           </div>
 
           {status ? (
-            <p className={status.type === "success" ? "text-sm text-green-700" : "text-sm text-red-700"} role="status">
-              {status.message}
-            </p>
+            <Alert variant={status.type === "success" ? "success" : "destructive"}>{status.message}</Alert>
           ) : null}
 
           <Button type="submit" className="w-full" disabled={pending}>

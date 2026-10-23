@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const initialForm = {
@@ -52,13 +52,13 @@ export function SchoolRegistrationForm() {
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="border-b bg-lagoon-wash">
         <CardTitle>Register your school or institution</CardTitle>
         <CardDescription>
           Share a few details and the Kōkua Counter team will follow up about creating a school partnership.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-6">
         <form onSubmit={onSubmit} className="space-y-5">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2 md:col-span-2">
@@ -140,11 +140,10 @@ export function SchoolRegistrationForm() {
             </div>
             <div className="space-y-2 md:col-span-2">
               <Label htmlFor="message">Message</Label>
-              <textarea
+              <Textarea
                 id="message"
                 value={form.message}
                 onChange={(event) => setForm((current) => ({ ...current, message: event.target.value }))}
-                className="min-h-32 w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-base shadow-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 placeholder="Tell us how you’d like to participate or what support your school needs."
               />
             </div>
@@ -154,7 +153,7 @@ export function SchoolRegistrationForm() {
             <Alert variant={status.type === "success" ? "success" : "destructive"}>{status.message}</Alert>
           ) : null}
 
-          <Button type="submit" className="w-full" disabled={pending}>
+          <Button type="submit" size="lg" variant="accent" className="w-full" disabled={pending}>
             {pending ? "Sending…" : "Register my school"}
           </Button>
         </form>

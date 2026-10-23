@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ROLE_LABELS, USER_ROLES, isEateryRole } from "@/lib/auth/roles";
 
@@ -90,42 +91,38 @@ export function AdminCreateUserForm({ eateries }: { eateries: Array<{ id: string
             </div>
             <div className="space-y-2">
               <Label htmlFor="new-user-role">Role</Label>
-              <select
+              <Select
                 id="new-user-role"
                 value={form.role}
                 onChange={(event) => setForm((current) => ({ ...current, role: event.target.value as (typeof USER_ROLES)[number] }))}
-                className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
-              >
+                              >
                 {USER_ROLES.map((role) => (
                   <option key={role} value={role}>
                     {ROLE_LABELS[role]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             {isEateryRole(form.role) ? (
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="new-user-eatery">Eatery</Label>
-                <select
+                <Select
                   id="new-user-eatery"
                   value={form.eateryId}
                   onChange={(event) => setForm((current) => ({ ...current, eateryId: event.target.value }))}
-                  className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  required
+                                    required
                 >
                   <option value="">Choose an eatery</option>
                   {eateries.map((eatery) => (
                     <option key={eatery.id} value={eatery.id}>{eatery.name}</option>
                   ))}
-                </select>
+                </Select>
               </div>
             ) : null}
           </div>
 
           {status ? (
-            <p className={status.type === "success" ? "text-sm text-green-700" : "text-sm text-red-700"} role="status">
-              {status.message}
-            </p>
+            <Alert variant={status.type === "success" ? "success" : "destructive"}>{status.message}</Alert>
           ) : null}
 
           <Button type="submit" className="w-full" disabled={pending}>

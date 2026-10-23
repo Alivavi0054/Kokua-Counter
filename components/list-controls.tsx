@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { Input, Select } from "@/components/ui/input";
 
 type FilterOption = { value: string; label: string };
 
@@ -21,19 +22,24 @@ export function ListSearch({
 }) {
   return (
     <form method="get" className="flex flex-wrap items-center gap-3" role="search">
-      {searchable ? <Input name="q" defaultValue={q} placeholder={placeholder} aria-label={placeholder} className="max-w-sm" maxLength={60} /> : null}
+      {searchable ? (
+        <div className="relative w-full max-w-sm">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input name="q" defaultValue={q} placeholder={placeholder} aria-label={placeholder} className="pl-10" maxLength={60} />
+        </div>
+      ) : null}
       {filter ? (
-        <select
+        <Select
           name={filter.name}
           defaultValue={filter.value}
           aria-label={filter.allLabel}
-          className="h-11 rounded-lg border border-input bg-card px-3 text-sm shadow-sm"
+          className="w-auto"
         >
           <option value="">{filter.allLabel}</option>
           {filter.options.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
-        </select>
+        </Select>
       ) : null}
       <Button type="submit" variant="secondary">{searchable ? "Search" : "Apply"}</Button>
       {q || filter?.value ? (
@@ -70,14 +76,14 @@ export function Pagination({
       </p>
       <div className="flex gap-2">
         {page > 1 ? (
-          <Button asChild variant="outline" size="sm"><Link href={href(page - 1)} rel="prev">Previous</Link></Button>
+          <Button asChild variant="outline" size="sm"><Link href={href(page - 1)} rel="prev"><ChevronLeft aria-hidden="true" />Previous</Link></Button>
         ) : (
-          <Button variant="outline" size="sm" disabled>Previous</Button>
+          <Button variant="outline" size="sm" disabled><ChevronLeft aria-hidden="true" />Previous</Button>
         )}
         {page < pages ? (
-          <Button asChild variant="outline" size="sm"><Link href={href(page + 1)} rel="next">Next</Link></Button>
+          <Button asChild variant="outline" size="sm"><Link href={href(page + 1)} rel="next">Next<ChevronRight aria-hidden="true" /></Link></Button>
         ) : (
-          <Button variant="outline" size="sm" disabled>Next</Button>
+          <Button variant="outline" size="sm" disabled>Next<ChevronRight aria-hidden="true" /></Button>
         )}
       </div>
     </nav>

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -59,16 +59,17 @@ export function LoginForm() {
   }
 
   return (
-    <Card className="shadow-lift">
-      <CardHeader>
-        <CardTitle className="text-2xl">Sign in to your account</CardTitle>
-        <CardDescription>Students, eatery staff, and administrators all sign in here.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={signInWithPassword} className="space-y-5" noValidate>
-          {notice ? <Alert variant={notice.tone}>{notice.text}</Alert> : null}
-          <div className="space-y-2">
-            <Label htmlFor="login-email">Email address</Label>
+    <div className="space-y-6">
+      <div className="space-y-1.5">
+        <h2 className="font-display text-2xl font-extrabold">Sign in to your account</h2>
+        <p className="text-sm text-muted-foreground">Students, eatery staff, and administrators all sign in here.</p>
+      </div>
+      <form onSubmit={signInWithPassword} className="space-y-5" noValidate>
+        {notice ? <Alert variant={notice.tone}>{notice.text}</Alert> : null}
+        <div className="space-y-2">
+          <Label htmlFor="login-email">Email address</Label>
+          <div className="relative">
+            <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
               id="login-email"
               type="email"
@@ -81,37 +82,40 @@ export function LoginForm() {
               disabled={pending}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              className="pl-10"
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="login-password">Password</Label>
-            <div className="relative">
-              <Input
-                id="login-password"
-                type={showPassword ? "text" : "password"}
-                placeholder="Enter your password"
-                required
-                autoComplete="current-password"
-                disabled={pending}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="pr-16"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((value) => !value)}
-                aria-pressed={showPassword}
-                className="absolute inset-y-0 right-0 px-3.5 text-xs font-semibold text-primary hover:underline"
-              >
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </div>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="login-password">Password</Label>
+          <div className="relative">
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              placeholder="Enter your password"
+              required
+              autoComplete="current-password"
+              disabled={pending}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="pl-10 pr-20"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-pressed={showPassword}
+              className="absolute inset-y-1 right-1 flex items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-primary hover:bg-secondary"
+            >
+              {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+              {showPassword ? "Hide" : "Show"}
+            </button>
           </div>
-          <Button type="submit" size="lg" className="w-full" disabled={pending}>
-            {pending ? "Signing in…" : "Sign in"}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+        </div>
+        <Button type="submit" size="lg" className="w-full" disabled={pending}>
+          {pending ? "Signing in…" : "Sign in"}
+        </Button>
+      </form>
+    </div>
   );
 }

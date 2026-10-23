@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -113,9 +114,7 @@ export function AdminCreateEateryForm() {
           </div>
 
           {status ? (
-            <p className={status.type === "success" ? "text-sm text-green-700" : "text-sm text-red-700"} role="status">
-              {status.message}
-            </p>
+            <Alert variant={status.type === "success" ? "success" : "destructive"}>{status.message}</Alert>
           ) : null}
 
           <Button type="submit" className="w-full" disabled={pending}>

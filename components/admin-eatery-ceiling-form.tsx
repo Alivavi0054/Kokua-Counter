@@ -44,7 +44,7 @@ export function AdminEateryCeilingForm({ eateryId, ceiling, eateryName }: { eate
         aria-invalid={!valid}
       />
       <Button type="submit" size="sm" variant="outline" disabled={pending || !valid || parsed === ceiling}>{pending ? "…" : "Set"}</Button>
-      {error ? <p className="text-xs text-red-700">{error}</p> : null}
+      {error ? <p className="text-xs text-destructive">{error}</p> : null}
     </form>
   );
 }

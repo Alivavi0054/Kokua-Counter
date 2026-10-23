@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Camera } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { parseQrPayload } from "@/lib/crypto/parse-qr";
@@ -179,10 +180,28 @@ export function EateryScanner() {
 
   return (
     <div className="space-y-4">
-      <div id="eatery-qr-reader" role="region" className="min-h-[60vh] w-full overflow-hidden rounded-xl border bg-black shadow-soft" aria-label="Meal pass camera scanner" />
+      <div className="relative overflow-hidden rounded-3xl border-4 border-card bg-[hsl(205_80%_10%)] shadow-lift">
+        <div id="eatery-qr-reader" role="region" className="min-h-[60vh] w-full" aria-label="Meal pass camera scanner" />
+        {!scanning ? (
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-5 p-6 text-center text-white">
+            <div className="relative size-44" aria-hidden="true">
+              <span className="absolute left-0 top-0 size-10 rounded-tl-2xl border-l-4 border-t-4 border-sun" />
+              <span className="absolute right-0 top-0 size-10 rounded-tr-2xl border-r-4 border-t-4 border-sun" />
+              <span className="absolute bottom-0 left-0 size-10 rounded-bl-2xl border-b-4 border-l-4 border-sun" />
+              <span className="absolute bottom-0 right-0 size-10 rounded-br-2xl border-b-4 border-r-4 border-sun" />
+              <span className="absolute inset-0 flex items-center justify-center">
+                {starting ? <span className="size-10 animate-spin rounded-full border-4 border-white/25 border-t-sun" /> : <Camera className="size-12 text-white/80" />}
+              </span>
+            </div>
+            <p className="max-w-xs text-sm text-white/85">
+              {starting ? "Waiting for camera permission…" : "Turn on the camera, then hold the student’s QR code inside the frame."}
+            </p>
+          </div>
+        ) : null}
+      </div>
 
       {cameraError ? (
-        <Alert variant="destructive" className="space-y-3">
+        <Alert variant="destructive">
           <p className="font-semibold">{cameraError}</p>
           <div className="space-y-1 text-xs text-foreground/80">
             <p className="font-semibold">Troubleshooting</p>
@@ -200,25 +219,26 @@ export function EateryScanner() {
           type="button"
           size="lg"
           variant={cameraError ? "accent" : "default"}
-          className="w-full"
+          className="h-14 w-full text-base"
           disabled={starting}
           onClick={() => {
             setCameraError(null);
             void startScanner();
           }}
         >
+          <Camera aria-hidden="true" />
           {starting ? "Waiting for permission…" : cameraError ? "Try again" : "Enable camera"}
         </Button>
       ) : (
         <Alert variant="success">
-          <p className="font-semibold">✓ Camera is active and scanning</p>
+          <p className="font-semibold">Camera is active and scanning</p>
           <p className="text-xs text-muted-foreground">Point the phone at the student&apos;s QR code.</p>
         </Alert>
       )}
 
       {!scanning && !starting && !cameraError ? (
-        <p className="text-sm text-muted-foreground">
-          Center the student&apos;s QR code in the camera frame. Scanned content is used only to verify the pass.
+        <p className="text-center text-sm text-muted-foreground">
+          Scanned content is used only to verify the pass. The student’s name and email are never shown.
         </p>
       ) : null}
     </div>

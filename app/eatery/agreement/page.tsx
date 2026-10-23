@@ -22,7 +22,9 @@ export default async function EateryAgreementPage() {
     <div className="mx-auto max-w-3xl space-y-8">
       <PageHeader eyebrow="Eatery admin" title="Eatery agreement" description="Please read this before setting up payouts. It covers how meals, payouts and staff tips work." />
       <Alert variant="info">This is a plain-language summary, and it is being reviewed by the operating organization.</Alert>
-      <EateryAgreementText />
+      <div className="rounded-3xl border bg-card p-6 leading-relaxed shadow-soft sm:p-10">
+        <EateryAgreementText />
+      </div>
       {status?.accepted ? (
         <Alert variant="success">
           Accepted by {status.accepted_by_name} on {status.accepted_at ? new Date(status.accepted_at).toLocaleDateString("en-US", { timeZone: "Pacific/Honolulu", dateStyle: "long" }) : "an earlier date"}.

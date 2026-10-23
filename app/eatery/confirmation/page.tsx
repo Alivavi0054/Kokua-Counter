@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Check, ScanLine, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/guards";
 import { EATERY_ROLES } from "@/lib/auth/roles";
 
@@ -29,27 +29,33 @@ export default async function EateryConfirmationPage({
   await requireRole(EATERY_ROLES);
   if (params.redemption_id) {
     return (
-      <Card className="mx-auto max-w-lg border-success/40">
-        <CardHeader className="rounded-t-xl bg-success/10">
-          <CardTitle className="text-success">✓ Meal pass accepted</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4 pt-6">
-          <p className="text-muted-foreground">Go ahead and serve the meal.</p>
-          <Button asChild><Link href="/eatery/scan">Scan next pass</Link></Button>
-        </CardContent>
-      </Card>
+      <div className="mx-auto max-w-lg overflow-hidden rounded-3xl bg-card shadow-lift">
+        <div className="bg-linear-to-br from-success to-[hsl(160_80%_22%)] px-6 py-12 text-center text-white">
+          <span className="mx-auto flex size-24 items-center justify-center rounded-full bg-white text-success shadow-xl" aria-hidden="true">
+            <Check className="size-14" strokeWidth={3} />
+          </span>
+          <h1 className="mt-6 font-display text-3xl font-extrabold">Meal pass accepted</h1>
+          <p className="mt-2 text-lg text-white/90">Go ahead and serve the meal.</p>
+        </div>
+        <div className="p-6">
+          <Button asChild size="lg" className="h-14 w-full text-base"><Link href="/eatery/scan"><ScanLine aria-hidden="true" />Scan next pass</Link></Button>
+        </div>
+      </div>
     );
   }
 
   return (
-    <Card className="mx-auto max-w-lg border-destructive/40">
-      <CardHeader className="rounded-t-xl bg-destructive/8">
-        <CardTitle className="text-destructive">Meal pass not accepted</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4 pt-6">
-        <p role="status">{resultMessages[params.result ?? ""] ?? resultMessages.unavailable}</p>
-        <Button asChild><Link href="/eatery/scan">Scan another pass</Link></Button>
-      </CardContent>
-    </Card>
+    <div className="mx-auto max-w-lg overflow-hidden rounded-3xl bg-card shadow-lift">
+      <div className="bg-linear-to-br from-destructive to-[hsl(350_75%_35%)] px-6 py-12 text-center text-white">
+        <span className="mx-auto flex size-24 items-center justify-center rounded-full bg-white text-destructive shadow-xl" aria-hidden="true">
+          <X className="size-14" strokeWidth={3} />
+        </span>
+        <h1 className="mt-6 font-display text-3xl font-extrabold">Meal pass not accepted</h1>
+        <p role="status" className="mx-auto mt-2 max-w-sm text-lg text-white/95">{resultMessages[params.result ?? ""] ?? resultMessages.unavailable}</p>
+      </div>
+      <div className="p-6">
+        <Button asChild size="lg" variant="outline" className="h-14 w-full text-base"><Link href="/eatery/scan"><ScanLine aria-hidden="true" />Scan another pass</Link></Button>
+      </div>
+    </div>
   );
 }

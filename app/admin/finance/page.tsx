@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Banknote, Clock, CreditCard, HandCoins, Hourglass, PiggyBank, Receipt, Scale, Store, TrendingUp, TriangleAlert, Undo2, Users, UtensilsCrossed, Wallet, Download, type LucideIcon } from "lucide-react";
+import { StatCard, type StatTone } from "@/components/stat-card";
 import { AdminFeeSettingsForm } from "@/components/admin-fee-settings-form";
 import { AdminStaffTipForm } from "@/components/admin-staff-tip-form";
 import { BackfillProcessorFeesButton, ReconcileRefundButton } from "@/components/admin-reconcile-buttons";
@@ -61,18 +63,8 @@ const runwayCopy: Record<TipRunwayStatus, { badge: string; tone: "success" | "wa
 
 const refundBadge = { succeeded: "success", pending: "info", requested: "warning", failed: "destructive", canceled: "outline" } as const;
 
-function Metric({ label, value, detail, tone }: { label: string; value: string; detail?: string; tone?: "warning" }) {
-  return (
-    <Card className={tone === "warning" ? "border-warning/50" : undefined}>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="font-serif text-2xl font-semibold tabular-nums text-primary">{value}</p>
-        {detail ? <p className="mt-1 text-xs text-muted-foreground">{detail}</p> : null}
-      </CardContent>
-    </Card>
-  );
+function Metric({ label, value, detail, tone, icon, color = "lagoon" }: { label: string; value: string; detail?: string; tone?: "warning"; icon: LucideIcon; color?: StatTone }) {
+  return <StatCard label={label} value={value} detail={detail} icon={icon} tone={tone === "warning" ? "warning" : color} />;
 }
 
 export default async function AdminFinancePage() {
@@ -108,49 +100,49 @@ export default async function AdminFinancePage() {
         </Alert>
       )}
 
-      <section className="space-y-3" aria-labelledby="ops">
-        <h2 id="ops" className="font-serif text-2xl font-semibold text-primary">Operational revenue</h2>
+      <section className="space-y-4" aria-labelledby="ops">
+        <h2 id="ops" className="font-display text-xl font-bold text-foreground sm:text-2xl">Operational revenue</h2>
         <p className="text-sm text-muted-foreground">
           The operational fee funds platform costs. It is never counted as a donation, and gross fees are not profit: Stripe&apos;s processing fees and dispute costs are
           deducted below.
         </p>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Metric label="Operational fees charged" value={usd(summary.fees_charged_cents)} detail="From confirmed payments" />
-          <Metric label="Operational fees refunded" value={usd(summary.fees_refunded_cents)} detail="Refunds and lost disputes" />
-          <Metric label="Net fees retained" value={usd(summary.net_fees_retained_cents)} detail="Before expenses" />
-          <Metric label="Payment processor fees" value={usd(summary.processor_fees_cents)} detail="Kept by Stripe, even after refunds" />
-          <Metric label="Dispute costs" value={usd(summary.dispute_fees_cents)} detail="Dispute fees charged by Stripe" />
-          <Metric label="Net operational revenue" value={usd(summary.net_operational_revenue_cents)} detail="After recorded expenses" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <Metric label="Operational fees charged" icon={Receipt} color="sun" value={usd(summary.fees_charged_cents)} detail="From confirmed payments" />
+          <Metric label="Operational fees refunded" icon={Undo2} color="coral" value={usd(summary.fees_refunded_cents)} detail="Refunds and lost disputes" />
+          <Metric label="Net fees retained" icon={PiggyBank} color="palm" value={usd(summary.net_fees_retained_cents)} detail="Before expenses" />
+          <Metric label="Payment processor fees" icon={CreditCard} color="sky" value={usd(summary.processor_fees_cents)} detail="Kept by Stripe, even after refunds" />
+          <Metric label="Dispute costs" icon={Scale} color="plum" value={usd(summary.dispute_fees_cents)} detail="Dispute fees charged by Stripe" />
+          <Metric label="Net operational revenue" icon={TrendingUp} color="lagoon" value={usd(summary.net_operational_revenue_cents)} detail="After recorded expenses" />
         </div>
       </section>
 
-      <section className="space-y-3" aria-labelledby="pool">
-        <h2 id="pool" className="font-serif text-2xl font-semibold text-primary">Meal pool (donations)</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Metric label="Donations received" value={usd(summary.principal_credited_cents)} detail="Principal only, excludes fees" />
-          <Metric label="Donations refunded" value={usd(summary.principal_refunded_cents)} detail={`Includes ${usd(summary.chargeback_principal_cents)} lost to chargebacks`} />
-          <Metric label="Net donations" value={usd(summary.net_principal_cents)} />
-          <Metric label="Meal pool balance" value={usd(summary.pool_balance_cents)} detail="Available for meals only" tone={summary.pool_balance_cents < 0 ? "warning" : undefined} />
-          <Metric label="Redeemed meal value" value={usd(summary.redeemed_value_cents)} />
-          <Metric label="Eatery payouts" value={usd(summary.settlements_paid_cents)} detail={`${usd(summary.settlements_pending_cents)} pending`} />
+      <section className="space-y-4" aria-labelledby="pool">
+        <h2 id="pool" className="font-display text-xl font-bold text-foreground sm:text-2xl">Meal pool (donations)</h2>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <Metric label="Donations received" icon={HandCoins} color="lagoon" value={usd(summary.principal_credited_cents)} detail="Principal only, excludes fees" />
+          <Metric label="Donations refunded" icon={Undo2} color="coral" value={usd(summary.principal_refunded_cents)} detail={`Includes ${usd(summary.chargeback_principal_cents)} lost to chargebacks`} />
+          <Metric label="Net donations" icon={PiggyBank} color="palm" value={usd(summary.net_principal_cents)} />
+          <Metric label="Meal pool balance" icon={Wallet} color="lagoon" value={usd(summary.pool_balance_cents)} detail="Available for meals only" tone={summary.pool_balance_cents < 0 ? "warning" : undefined} />
+          <Metric label="Redeemed meal value" icon={UtensilsCrossed} color="coral" value={usd(summary.redeemed_value_cents)} />
+          <Metric label="Eatery payouts" icon={Store} color="plum" value={usd(summary.settlements_paid_cents)} detail={`${usd(summary.settlements_pending_cents)} pending`} />
         </div>
       </section>
 
-      <section className="space-y-3" aria-labelledby="tips">
-        <h2 id="tips" className="font-serif text-2xl font-semibold text-primary">Staff tip pool</h2>
+      <section className="space-y-4" aria-labelledby="tips">
+        <h2 id="tips" className="font-display text-xl font-bold text-foreground sm:text-2xl">Staff tip pool</h2>
         <p className="text-sm text-muted-foreground">
           Optional tips donors chose to add for eatery service staff. Kept apart from the meal pool and never subject to the operational fee. Each redeemed
           meal draws a staff tip from this pool; when the pool holds less than a full tip, what is left is paid and the draw is marked partial.
         </p>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Metric label="Tip pool balance" value={usd(summary.tip_pool_balance_cents)} detail="Available for staff tips" tone={summary.tip_pool_balance_cents < 0 ? "warning" : undefined} />
-          <Metric label="Tips received" value={usd(summary.tips_credited_cents)} detail={`${usd(summary.tips_refunded_cents)} refunded, ${usd(summary.chargeback_tip_cents)} of it to chargebacks`} />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <Metric label="Tip pool balance" icon={Wallet} color="palm" value={usd(summary.tip_pool_balance_cents)} detail="Available for staff tips" tone={summary.tip_pool_balance_cents < 0 ? "warning" : undefined} />
+          <Metric label="Tips received" icon={HandCoins} color="sun" value={usd(summary.tips_credited_cents)} detail={`${usd(summary.tips_refunded_cents)} refunded, ${usd(summary.chargeback_tip_cents)} of it to chargebacks`} />
           <Metric
-            label="Staff tips drawn"
+            label="Staff tips drawn" icon={Users} color="sky"
             value={usd(summary.staff_tips_drawn_cents)}
             detail={`${summary.staff_tip_draws_full_count} full, ${summary.staff_tip_draws_partial_count} partial, ${summary.staff_tip_draws_none_count} with an empty pool`}
           />
-          <Metric label="Staff tips paid to eateries" value={usd(summary.staff_tips_paid_cents)} detail={`${usd(summary.staff_tips_pending_cents)} in progress, ${usd(summary.staff_tips_unsettled_cents)} not yet settled`} />
+          <Metric label="Staff tips paid to eateries" icon={Banknote} color="plum" value={usd(summary.staff_tips_paid_cents)} detail={`${usd(summary.staff_tips_pending_cents)} in progress, ${usd(summary.staff_tips_unsettled_cents)} not yet settled`} />
         </div>
         <Card>
           <CardHeader>
@@ -163,24 +155,24 @@ export default async function AdminFinancePage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 rounded-2xl bg-muted/60 p-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <p className="text-xs text-muted-foreground">Runway</p>
-                <p className="font-serif text-2xl font-semibold tabular-nums text-primary">
+                <p className="text-xs font-semibold text-muted-foreground">Runway</p>
+                <p className="font-display text-2xl font-extrabold tabular-nums text-foreground">
                   {runway.runway_days === null ? "—" : `${runway.runway_days.toLocaleString("en-US")} days`}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Meals per day</p>
-                <p className="font-serif text-2xl font-semibold tabular-nums text-primary">{runway.redemptions_per_day}</p>
+                <p className="text-xs font-semibold text-muted-foreground">Meals per day</p>
+                <p className="font-display text-2xl font-extrabold tabular-nums text-foreground">{runway.redemptions_per_day}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Tips in per day</p>
-                <p className="font-serif text-2xl font-semibold tabular-nums text-primary">{usd(runway.daily_inflow_cents)}</p>
+                <p className="text-xs font-semibold text-muted-foreground">Tips in per day</p>
+                <p className="font-display text-2xl font-extrabold tabular-nums text-foreground">{usd(runway.daily_inflow_cents)}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Tips wanted per day</p>
-                <p className="font-serif text-2xl font-semibold tabular-nums text-primary">{usd(runway.daily_demand_cents)}</p>
+                <p className="text-xs font-semibold text-muted-foreground">Tips wanted per day</p>
+                <p className="font-display text-2xl font-extrabold tabular-nums text-foreground">{usd(runway.daily_demand_cents)}</p>
                 <p className="text-xs text-muted-foreground">
                   {usd(runway.daily_drawn_cents)} actually drawn · net {runway.daily_inflow_cents - runway.daily_demand_cents < 0 ? "−" : "+"}
                   {usd(Math.abs(runway.daily_inflow_cents - runway.daily_demand_cents))}/day
@@ -208,7 +200,7 @@ export default async function AdminFinancePage() {
           <CardContent className="space-y-6">
             <AdminStaffTipForm currentRateBps={tipSetting.rateBps} currentMinCents={tipSetting.minCents} mealValueCents={MEAL_VALUE_CENTS} />
             <TableShell minWidth="32rem">
-              <thead className="bg-muted/70 text-muted-foreground">
+              <thead>
                 <tr><th className="px-4 py-3 font-medium">Effective</th><th className="px-4 py-3 font-medium">Share</th><th className="px-4 py-3 font-medium">Minimum</th><th className="px-4 py-3 font-medium">Reason</th></tr>
               </thead>
               <tbody className="divide-y">
@@ -226,34 +218,34 @@ export default async function AdminFinancePage() {
         </Card>
       </section>
 
-      <section className="space-y-3" aria-labelledby="attention">
-        <h2 id="attention" className="font-serif text-2xl font-semibold text-primary">Needs attention</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="space-y-4" aria-labelledby="attention">
+        <h2 id="attention" className="font-display text-xl font-bold text-foreground sm:text-2xl">Needs attention</h2>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <Metric
-            label="Outstanding recovery obligations"
+            label="Outstanding recovery obligations" icon={TriangleAlert} color="coral"
             value={usd(summary.outstanding_recovery_cents)}
             detail={`Refunded or charged-back money that had already been used: ${usd(summary.outstanding_meal_recovery_cents)} for meals, ${usd(summary.outstanding_tip_recovery_cents)} for staff tips. Not recovered automatically.`}
             tone={summary.outstanding_recovery_cents > 0 ? "warning" : undefined}
           />
           <Metric
-            label="Open disputes"
+            label="Open disputes" icon={Scale} color="plum"
             value={String(summary.disputes_open_count)}
             detail={`${usd(summary.disputes_open_principal_cents)} donation + ${usd(summary.disputes_open_fee_cents)} fee + ${usd(summary.disputes_open_tip_cents)} tip at risk`}
             tone={summary.disputes_open_count > 0 ? "warning" : undefined}
           />
           <Metric
-            label="Refunds in progress"
+            label="Refunds in progress" icon={Hourglass} color="sky"
             value={String(summary.refunds_requested_count + summary.refunds_pending_count)}
             detail={`${summary.refunds_requested_count} awaiting Stripe, ${summary.refunds_pending_count} pending`}
             tone={summary.refunds_requested_count > 0 ? "warning" : undefined}
           />
-          <Metric label="Unpaid checkouts" value={String(summary.pending_contributions_count)} detail={`${usd(summary.pending_contributions_total_cents)} not yet recognised`} />
+          <Metric label="Unpaid checkouts" icon={Clock} color="sun" value={String(summary.pending_contributions_count)} detail={`${usd(summary.pending_contributions_total_cents)} not yet recognised`} />
         </div>
         <BackfillProcessorFeesButton />
       </section>
 
-      <section className="space-y-3" aria-labelledby="fee">
-        <h2 id="fee" className="font-serif text-2xl font-semibold text-primary">Operational fee setting</h2>
+      <section className="space-y-4" aria-labelledby="fee">
+        <h2 id="fee" className="font-display text-xl font-bold text-foreground sm:text-2xl">Operational fee setting</h2>
         <Card>
           <CardHeader>
             <CardTitle>Current fee: {formatFeeRate(rateBps)}</CardTitle>
@@ -262,7 +254,7 @@ export default async function AdminFinancePage() {
           <CardContent className="space-y-6">
             <AdminFeeSettingsForm currentRateBps={rateBps} />
             <TableShell minWidth="28rem">
-              <thead className="bg-muted/70 text-muted-foreground">
+              <thead>
                 <tr><th className="px-4 py-3 font-medium">Effective</th><th className="px-4 py-3 font-medium">Rate</th><th className="px-4 py-3 font-medium">Reason</th></tr>
               </thead>
               <tbody className="divide-y">
@@ -279,8 +271,8 @@ export default async function AdminFinancePage() {
         </Card>
       </section>
 
-      <section className="space-y-3" aria-labelledby="statements">
-        <h2 id="statements" className="font-serif text-2xl font-semibold text-primary">Monthly statements</h2>
+      <section className="space-y-4" aria-labelledby="statements">
+        <h2 id="statements" className="font-display text-xl font-bold text-foreground sm:text-2xl">Monthly statements</h2>
         <Card>
           <CardHeader>
             <CardTitle>Download for your accountant</CardTitle>
@@ -292,20 +284,20 @@ export default async function AdminFinancePage() {
                 <Label htmlFor="statement-month">Month</Label>
                 <Input id="statement-month" type="month" name="month" required defaultValue={currentMonth} max={currentMonth} className="w-48" />
               </div>
-              <Button type="submit" name="view" value="summary">Summary CSV</Button>
-              <Button type="submit" name="view" value="entries" variant="outline">All entries CSV</Button>
+              <Button type="submit" name="view" value="summary"><Download aria-hidden="true" />Summary CSV</Button>
+              <Button type="submit" name="view" value="entries" variant="outline"><Download aria-hidden="true" />All entries CSV</Button>
             </form>
           </CardContent>
         </Card>
       </section>
 
-      <section className="space-y-3" aria-labelledby="refunds">
-        <h2 id="refunds" className="font-serif text-2xl font-semibold text-primary">Refunds</h2>
+      <section className="space-y-4" aria-labelledby="refunds">
+        <h2 id="refunds" className="font-display text-xl font-bold text-foreground sm:text-2xl">Refunds</h2>
         {refunds.length === 0 ? (
           <EmptyState title="No refunds yet" />
         ) : (
           <TableShell minWidth="58rem">
-            <thead className="bg-muted/70 text-muted-foreground">
+            <thead>
               <tr>
                 <th className="px-4 py-3 font-medium">Requested</th>
                 <th className="px-4 py-3 font-medium">Total</th>

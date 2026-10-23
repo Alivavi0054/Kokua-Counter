@@ -60,7 +60,7 @@ export default async function AdminContributionsPage({
           <EmptyState title="No contributions match" />
         ) : (
           <TableShell minWidth="58rem">
-            <thead className="bg-muted/70 text-muted-foreground">
+            <thead>
               <tr>
                 <th className="px-4 py-3 font-medium">Date (Hawaiʻi)</th>
                 <th className="px-4 py-3 font-medium">Status</th>

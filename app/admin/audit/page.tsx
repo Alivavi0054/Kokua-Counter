@@ -48,7 +48,7 @@ export default async function AdminAuditPage({
         <EmptyState title="Nothing recorded yet">Admin actions will appear here as they happen.</EmptyState>
       ) : (
         <TableShell minWidth="48rem">
-          <thead className="bg-muted/70 text-muted-foreground">
+          <thead>
             <tr>
               <th className="px-4 py-3 font-medium">When (Hawaiʻi)</th>
               <th className="px-4 py-3 font-medium">Who</th>

@@ -16,18 +16,18 @@ export default function OpengraphImage() {
           flexDirection: "column",
           justifyContent: "center",
           padding: "80px",
-          background: "#18392b",
-          color: "#fbfaf6",
+          background: "linear-gradient(150deg, #0a4d63 0%, #08304a 100%)",
+          color: "#ffffff",
         }}
       >
-        <div style={{ display: "flex", fontSize: 30, letterSpacing: 4, textTransform: "uppercase", color: "#a3e0c8" }}>
+        <div style={{ display: "flex", fontSize: 30, letterSpacing: 4, textTransform: "uppercase", color: "#fbcf4a" }}>
           Meals for students across Hawaiʻi
         </div>
         <div style={{ display: "flex", marginTop: 28, fontSize: 104, fontWeight: 700, lineHeight: 1.05 }}>Kokua Counter</div>
-        <div style={{ display: "flex", marginTop: 32, fontSize: 40, color: "#e7efe9", maxWidth: 900 }}>
+        <div style={{ display: "flex", marginTop: 32, fontSize: 40, color: "#d8ecf2", maxWidth: 900 }}>
           A good meal can change the shape of a day.
         </div>
-        <div style={{ display: "flex", marginTop: 56, height: 12, width: 220, background: "#c8583d", borderRadius: 6 }} />
+        <div style={{ display: "flex", marginTop: 56, height: 12, width: 220, background: "#de3b2b", borderRadius: 6 }} />
       </div>
     ),
     size,

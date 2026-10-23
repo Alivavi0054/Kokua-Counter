@@ -1,9 +1,11 @@
 import { EmptyState } from "@/components/empty-state";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, SectionHeading } from "@/components/page-header";
+import { StatCard, type StatTone } from "@/components/stat-card";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableShell } from "@/components/ui/table-shell";
 import Link from "next/link";
+import { ArrowRight, CircleCheck, HandCoins, Hourglass, PiggyBank, QrCode, Receipt, Store, TrendingDown, Undo2, Users, UtensilsCrossed, Wallet, Sparkles, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { RefundContributionButton } from "@/components/admin-refund-button";
 import { AdminEateryOverviewTable } from "@/components/admin-eatery-overview-table";
@@ -97,19 +99,34 @@ export default async function AdminPage() {
   const eateryNames = new Map<string, string>(
     (recentEateries ?? []).map((item) => [item.id, item.name] as const),
   );
-  const metrics = [
-    { label: "Gross donations", value: formatUsdFromCents(grossCents), detail: "Donation amounts, excluding the operational fee" },
-    { label: "Donations refunded", value: formatUsdFromCents(refundedCents), detail: "Donation portion of confirmed refunds" },
-    { label: "Net donations", value: formatUsdFromCents(netCents), detail: "Gross less refunds" },
-    { label: "Operational fees retained", value: formatUsdFromCents(feesRetainedCents), detail: "Before expenses. See Finance for the full picture" },
-    { label: "Active holds", value: formatUsdFromCents(activeQrCount * 800), detail: `${activeQrCount} active meal passes` },
-    { label: "Redeemed value", value: formatUsdFromCents(completedMealCount * 800), detail: `${completedMealCount} completed meals` },
-    { label: "Meal pool balance", value: formatUsdFromCents(balanceCents), detail: "Append-only ledger sum, funds meals only" },
-    { label: "Staff tip pool balance", value: formatUsdFromCents(tipBalanceCents), detail: "Optional donor tips, paid to eatery staff only" },
-    { label: "Funding deficit", value: formatUsdFromCents(Math.max(0, -balanceCents)), detail: "Amount below zero" },
-    { label: "Active QRs", value: String(activeQrCount), detail: "Unexpired meal passes" },
-    { label: "Completed meals", value: String(completedMealCount), detail: "All participating eateries" },
-    { label: "Active eateries", value: String(activeEateryCount), detail: "Currently participating" },
+  const metricGroups: Array<{ title: string; items: Array<{ label: string; value: string; detail: string; icon: LucideIcon; tone: StatTone }> }> = [
+    {
+      title: "Donations",
+      items: [
+        { label: "Gross donations", value: formatUsdFromCents(grossCents), detail: "Donation amounts, excluding the operational fee", icon: HandCoins, tone: "lagoon" },
+        { label: "Donations refunded", value: formatUsdFromCents(refundedCents), detail: "Donation portion of confirmed refunds", icon: Undo2, tone: "coral" },
+        { label: "Net donations", value: formatUsdFromCents(netCents), detail: "Gross less refunds", icon: PiggyBank, tone: "palm" },
+        { label: "Operational fees retained", value: formatUsdFromCents(feesRetainedCents), detail: "Before expenses. See Finance for the full picture", icon: Receipt, tone: "sun" },
+      ],
+    },
+    {
+      title: "Pools",
+      items: [
+        { label: "Meal pool balance", value: formatUsdFromCents(balanceCents), detail: "Append-only ledger sum, funds meals only", icon: Wallet, tone: balanceCents < 0 ? "warning" : "lagoon" },
+        { label: "Staff tip pool balance", value: formatUsdFromCents(tipBalanceCents), detail: "Optional donor tips, paid to eatery staff only", icon: Users, tone: "palm" },
+        { label: "Funding deficit", value: formatUsdFromCents(Math.max(0, -balanceCents)), detail: "Amount below zero", icon: TrendingDown, tone: balanceCents < 0 ? "warning" : "plum" },
+        { label: "Active holds", value: formatUsdFromCents(activeQrCount * 800), detail: `${activeQrCount} active meal passes`, icon: Hourglass, tone: "sky" },
+      ],
+    },
+    {
+      title: "Activity",
+      items: [
+        { label: "Redeemed value", value: formatUsdFromCents(completedMealCount * 800), detail: `${completedMealCount} completed meals`, icon: UtensilsCrossed, tone: "coral" },
+        { label: "Active QRs", value: String(activeQrCount), detail: "Unexpired meal passes", icon: QrCode, tone: "sky" },
+        { label: "Completed meals", value: String(completedMealCount), detail: "All participating eateries", icon: CircleCheck, tone: "palm" },
+        { label: "Active eateries", value: String(activeEateryCount), detail: "Currently participating", icon: Store, tone: "plum" },
+      ],
+    },
   ];
 
   const hasData = grossCents > 0 || refundedCents > 0 || activeQrCount > 0 ||
@@ -122,36 +139,34 @@ export default async function AdminPage() {
         title="Kōkua Counter"
         description="Current meal pool, staff tip pool, meal activity and contributions."
       />
-      {!hasData ? <EmptyState title="No program activity yet">Contributions and redeemed meals will show up here.</EmptyState> : null}
-      <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {metrics.map((metric) => (
-          <Card key={metric.label}>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{metric.label}</CardTitle></CardHeader>
-            <CardContent>
-              <p className="font-serif text-3xl font-semibold text-primary">{metric.value}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{metric.detail}</p>
-            </CardContent>
-          </Card>
+      {!hasData ? <EmptyState title="No program activity yet" icon={Sparkles}>Contributions and redeemed meals will show up here.</EmptyState> : null}
+      <section aria-label="Key metrics" className="space-y-6">
+        {metricGroups.map((group) => (
+          <div key={group.title} className="space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{group.title}</h2>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {group.items.map((metric) => (
+                <StatCard key={metric.label} {...metric} />
+              ))}
+            </div>
+          </div>
         ))}
       </section>
-      <section className="space-y-3" aria-labelledby="by-eatery">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h2 id="by-eatery" className="font-serif text-2xl font-semibold text-primary">Meals by eatery</h2>
-          <Link href="/admin/eateries" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Manage eateries</Link>
-        </div>
+      <section className="space-y-4" aria-labelledby="by-eatery">
+        <SectionHeading id="by-eatery" title="Meals by eatery" action={<Button asChild variant="outline" size="sm"><Link href="/admin/eateries">Manage eateries<ArrowRight aria-hidden="true" /></Link></Button>} />
         {eateryRows.length === 0 ? (
           <EmptyState title="No eateries yet" />
         ) : (
           <AdminEateryOverviewTable rows={eateryRows} totals={sumOverview(eateryOverview)} />
         )}
       </section>
-      <section className="space-y-3">
-        <h2 className="font-serif text-2xl font-semibold text-primary">Recent redemptions</h2>
+      <section className="space-y-4">
+        <SectionHeading title="Recent redemptions" />
         {!recentRedemptions.length ? (
           <EmptyState title="No completed meals yet" />
         ) : (
           <TableShell>
-            <thead className="bg-muted/70 text-muted-foreground">
+            <thead>
               <tr><th className="px-4 py-3 font-medium">Time</th><th className="px-4 py-3 font-medium">Eatery</th><th className="px-4 py-3 text-right font-medium">Amount</th></tr>
             </thead>
             <tbody className="divide-y">
@@ -166,16 +181,13 @@ export default async function AdminPage() {
           </TableShell>
         )}
       </section>
-      <section className="space-y-3">
-        <div className="flex items-end justify-between gap-3">
-          <h2 className="font-serif text-2xl font-semibold text-primary">Recent contributions</h2>
-          <Link href="/admin/contributions" className="text-sm font-medium text-primary underline underline-offset-4">View all</Link>
-        </div>
+      <section className="space-y-4">
+        <SectionHeading title="Recent contributions" action={<Button asChild variant="outline" size="sm"><Link href="/admin/contributions">View all<ArrowRight aria-hidden="true" /></Link></Button>} />
         {!recentContributions.length ? (
           <EmptyState title="No contributions yet" />
         ) : (
           <TableShell minWidth="50rem">
-            <thead className="bg-muted/70 text-muted-foreground">
+            <thead>
               <tr>
                 <th className="px-4 py-3 font-medium">Date</th>
                 <th className="px-4 py-3 font-medium">Donation</th>

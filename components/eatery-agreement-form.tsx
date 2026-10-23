@@ -31,13 +31,13 @@ export function EateryAgreementForm({ version, statement }: { version: number; s
   }
 
   return (
-    <div className="space-y-4 rounded-xl border bg-card p-5">
-      <label className="flex items-start gap-3 text-sm leading-relaxed">
-        <input type="checkbox" className="mt-1 size-4 accent-[hsl(var(--primary))]" checked={checked} onChange={(event) => setChecked(event.target.checked)} />
-        <span>{statement}</span>
+    <div className="space-y-4 rounded-2xl border-2 border-primary/30 bg-secondary/40 p-5 shadow-soft">
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-card p-4 text-sm leading-relaxed shadow-sm">
+        <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[hsl(var(--primary))]" checked={checked} onChange={(event) => setChecked(event.target.checked)} />
+        <span className="font-medium">{statement}</span>
       </label>
       {error ? <Alert variant="destructive">{error}</Alert> : null}
-      <Button onClick={() => void accept()} disabled={!checked || pending}>{pending ? "Saving…" : "Accept the eatery agreement"}</Button>
+      <Button size="lg" onClick={() => void accept()} disabled={!checked || pending}>{pending ? "Saving…" : "Accept the eatery agreement"}</Button>
     </div>
   );
 }
