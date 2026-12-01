@@ -1,4 +1,6 @@
-# Kōkua Counter
+# Kōkua Counter — Shared Meal-Credit Platform
+
+![Kokua-Counter](docs/banner.png)
 
 Kōkua Counter is a shared meal-credit platform for University of Hawaiʻi students and participating local food businesses. Donors contribute to one shared pool, eligible students request a short-lived QR pass, and eatery staff scan the pass at redemption.
 
@@ -256,3 +258,9 @@ Never run `npm run db:seed`, `npm run dev:credit`, or `npm run verify` against p
 - Test production Stripe webhooks and refund handling in staging before using live keys.
 - Confirm the cron scheduler is running and review failed webhook/cron executions.
 - Camera scanning requires the user's browser permission and HTTPS (except localhost on the same device).
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
